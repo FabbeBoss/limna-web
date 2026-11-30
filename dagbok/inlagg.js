@@ -17,15 +17,46 @@
 */
 window.DAGBOK = {
 
-  justNu: "Vi väntar på sensorer, och kopplar under tiden ihop allt vi kan med det som redan har kommit.",
+  justNu: "Sensorerna har äntligen kommit. Nu kopplar vi, mäter och kopplar om, med Billys som bränsle.",
 
   agenda: [
-    { nar: "Snart",              vad: "Sean och Vilmer håller lunchföreläsning på SLU. Kom och ät smörgås med oss." },
-    { nar: "När paketen kommer", vad: "Koppla in sensorerna och se om de mäter något vettigt. Eller något alls." },
-    { nar: "Våren",              vad: "Hitta gårdar som vill testa bojen säsongen 2027." }
+    { nar: "December", vad: "Få sensorerna att mäta något vettigt. Eller något alls, till att börja med." },
+    { nar: "Framåt",   vad: "Fortsätta prata med SLU om ett eventuellt samarbete." },
+    { nar: "Våren",    vad: "Hitta gårdar som vill testa bojen säsongen 2027." }
   ],
 
   inlagg: [
+
+    {
+      datum: "2026-11-30",
+      rubrik: "Sensorer, besök och Billys",
+      text: [
+        "I dag kom sensorerna. Vi har väntat så länge att vi nästan hann glömma vad vi beställde. Resten av dagen gick åt till att koppla, och bordet ser ut som bilderna visar. Det är ett system, vi lovar.",
+        "Ivar från SLU kom också på besök och gav oss en massa bra input. Vi pratade om ett eventuellt samarbete, så vi får se vart det tar vägen.",
+        "Och så har vi fått sponsring av Dafgårds. Stort tack! Den kom till användning redan i kväll, i form av Billys och paj. Det behövs när kvällarna på kontoret blir långa."
+      ],
+      bilder: [
+        { src: "bilder/sensorer-pa-bordet.webp", alt: "Ett bord fullt med sladdar, kretskort, sensorer och bärbara datorer, med ett kopplingsschema på tv:n i bakgrunden", text: "Det ser ut som kaos. Det är kaos." },
+        { src: "bilder/sensorer-kopplas.webp", alt: "Närbild på sensorer, kablar, motstånd och en kopplingsdosa på ett bord" },
+        { src: "bilder/dafgards-billys.webp", alt: "Två i teamet i en mataffär med famnen full av Billys och paj", text: "Tack, Dafgårds! Kvällsfikat är säkrat." }
+      ],
+      siffra: ["1", "låda sensorer, äntligen"]
+    },
+
+    {
+      datum: "2026-11-26",
+      etikett: "Föreläsning",
+      rubrik: "Lunch med SLU i Alnarp",
+      text: [
+        "I torsdags åkte vi till SLU i Alnarp, och Sean och Vilmer höll en lunchföreläsning om Limna. Det gick jättebra.",
+        "Det bästa var allt vi fick tillbaka. Massor av bra input från folk som kan lantbruk på riktigt. Vi åkte hem med fler anteckningar än vi kom med."
+      ],
+      bilder: [
+        { src: "bilder/slu-alnarp-tack.webp", alt: "Sean och Vilmer framför en stor skärm med texten Tack, Alnarp! i en föreläsningssal", text: "Tack, Alnarp!" },
+        { src: "bilder/slu-alnarp-scen.webp", alt: "Sean och Vilmer håller föreläsning, fotat från storbildsskärmen", text: "Sean pratar, Vilmer håller armarna i kors på ett proffsigt sätt." }
+      ],
+      siffra: ["2", "föreläsare, en lunch"]
+    },
 
     {
       datum: "2026-11-25",
