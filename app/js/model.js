@@ -14,7 +14,7 @@ import {
 } from './util.js';
 
 const PUMP_START_HOUR = 22;
-const HARD_WIND_MS = 8;
+export const HARD_WIND_MS = 8;
 const WARM_WATER_C = 22;
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);

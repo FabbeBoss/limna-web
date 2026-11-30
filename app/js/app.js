@@ -7,6 +7,7 @@ import { DEMO_DATE } from './defaults.js';
 import { CROPS } from './crops.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
+import { weatherState, refreshWeather, dailySummary } from './weather.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
 import * as views from './views.js';
@@ -14,13 +15,14 @@ import * as views from './views.js';
 let state = loadState();
 
 // Choices that only affect what is shown, not the farm's data.
-const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null };
+const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi' };
 
 const NAV = [
   { route: 'oversikt', label: 'Översikt', icon: 'home' },
   { route: 'damm', label: 'Dammen', icon: 'pond' },
   { route: 'aker', label: 'Åkern', icon: 'field' },
   { route: 'plan', label: 'Bevattning', icon: 'plan' },
+  { route: 'vader', label: 'Väder', icon: 'cloudsun' },
   { route: 'ekonomi', label: 'Ekonomi', icon: 'money' },
   { route: 'larm', label: 'Larm', icon: 'bell', extra: true },
   { route: 'installningar', label: 'Inställningar', icon: 'settings', extra: true },
@@ -86,6 +88,7 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'aker') html = param ? views.fieldDetail(snapshot, param) : views.fields(snapshot, ui);
   else if (route === 'plan') html = views.plan(snapshot);
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);
+  else if (route === 'vader') html = weatherView(snapshot);
   else if (route === 'larm') html = views.alarms(snapshot);
   else if (route === 'installningar') html = views.settings(snapshot, state.demo);
   else html = views.overview(snapshot);
@@ -107,6 +110,22 @@ function render({ keepScroll = true } = {}) {
 function selectOnMap(id) {
   ui.mapSelected = id === ui.mapSelected ? null : id;
   render();
+}
+
+// --- Weather ---------------------------------------------------------------
+// The real forecast uses the real clock; the rest of the demo plays on a summer day.
+
+const onWeather = () => {
+  if (currentRoute().route === 'vader') requestAnimationFrame(() => render());
+};
+
+function weatherView(snapshot) {
+  const loc = state.config.farm.location;
+  refreshWeather(loc, onWeather);
+  const wx = weatherState(loc);
+  const now = Date.now();
+  const days = wx.forecast ? dailySummary(wx.forecast, now, loc.lat) : [];
+  return views.weather(snapshot, ui, wx, now, days);
 }
 
 function commit() {
@@ -156,6 +175,9 @@ document.addEventListener('click', (ev) => {
 
   if (action === 'ui') {
     ui[el.dataset.key] = el.dataset.value;
+    render();
+  } else if (action === 'weather-retry') {
+    refreshWeather(state.config.farm.location, onWeather, { force: true });
     render();
   } else if (action === 'done') {
     state.log.push({
@@ -246,3 +268,6 @@ if ('serviceWorker' in navigator) {
 }
 
 render({ keepScroll: false });
+
+// Fetch the forecast in the background, so it is there when the weather page is opened.
+refreshWeather(state.config.farm.location, onWeather);

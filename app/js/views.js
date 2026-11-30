@@ -6,6 +6,9 @@ import { SCENARIOS } from './defaults.js';
 import { icon, weatherIcon } from './icons.js';
 import { chartSlot } from './charts.js';
 import { farmMap } from './map.js';
+import { symbolText, symbolIcon, localParts } from './weather.js';
+import { RAIN_HOLD_MM, EFFECTIVE_RAIN_MIN_MM } from './calc.js';
+import { HARD_WIND_MS } from './model.js';
 import {
   DAY_MS, localMidnight, fmt0, fmt1, fmt2, fmtKr, fmtM3, fmtHours, weekdayShort,
   dateShort, dateLong, relNight, clock, ago, weekday, listAnd, escapeHtml as esc,
@@ -115,7 +118,7 @@ export function overview(s) {
   const glance = `<ul class="glance">
     ${glanceRow('#/damm', p.status, 'Dammen', pondGlance(p))}
     ${glanceRow('#/aker', worst(s.fields.map((f) => f.status)), 'Fälten', fieldsGlance(s.fields))}
-    ${glanceRow(null, 'ok', 'Väder', weatherGlance(s.weather.forecast))}
+    ${glanceRow('#/vader', 'ok', 'Väder', weatherGlance(s.weather.forecast))}
   </ul>`;
 
   return `<div class="home">${alarms}${answer}${glance}</div>`;
@@ -757,5 +760,146 @@ export function settings(s, demo) {
       </div>
       <p class="hint">Gränserna ställs in per gård. Ändringar sparas direkt.</p>
     </section>
+  </div>`;
+}
+
+// --- Väder -----------------------------------------------------------------
+
+const signed = (x) => `${x < -0.05 ? '−' : ''}${fmt0(Math.abs(x))}`; // proper minus sign, no "-0"
+const temp = (x) => `${signed(x)}°`;
+const tempC = (x) => `${signed(x)} °C`;
+const capitalize = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const mmText = (x) => (x >= 0.95 ? `${fmt0(x)} mm` : x >= 0.1 ? `${fmt1(x)} mm` : '–');
+
+/** "i dag", "i morgon", "på torsdag" for a date counted from today. */
+function dayWord(iso, today) {
+  const diff = Math.round((localMidnight(iso) - localMidnight(today)) / DAY_MS);
+  if (diff === 0) return 'i dag';
+  if (diff === 1) return 'i morgon';
+  return `på ${weekday(iso)}`;
+}
+
+/**
+ * What the forecast means for watering, in the same rules the advice uses.
+ * days = [{ date, tMin, tMax, rain, wind, et0 }], today first.
+ */
+function weatherNotes(days, today) {
+  const notes = [];
+  const soon = days.slice(0, 3);
+  const hold = soon.find((d) => d.rain > RAIN_HOLD_MM);
+  const wet = days.slice(0, 5).find((d) => d.rain > EFFECTIVE_RAIN_MIN_MM);
+  if (hold) {
+    notes.push({ icon: 'rain', title: `${fmt0(hold.rain)} mm regn ${dayWord(hold.date, today)}`,
+      text: `Mer än ${fmt0(RAIN_HOLD_MM)} mm. Vänta med att vattna och se vad som kommer.` });
+  } else if (wet) {
+    notes.push({ icon: 'rain', title: `Regn ${dayWord(wet.date, today)}, ${fmt0(wet.rain)} mm`,
+      text: 'Det når rötterna och räknas med i råden.' });
+  } else {
+    notes.push({ icon: 'sun', title: 'Inget regn att räkna med de närmaste fem dygnen',
+      text: `Regn under ${fmt0(EFFECTIVE_RAIN_MIN_MM)} mm på ett dygn når inte ner till rötterna.` });
+  }
+  const windy = days.slice(0, 5).find((d) => d.wind > HARD_WIND_MS);
+  if (windy) {
+    notes.push({ icon: 'wind', status: 'warn', title: `Hård vind ${dayWord(windy.date, today)}, ${fmt0(windy.wind)} m/s`,
+      text: 'Vattna inte då. Vinden blåser bort vattnet och sprider det ojämnt.' });
+  }
+  const frost = days.slice(0, 7).find((d) => d.tMin <= 0);
+  if (frost) {
+    notes.push({ icon: 'snow', status: 'warn', title: `Frost ${dayWord(frost.date, today)}, ${tempC(frost.tMin)}`,
+      text: 'Risk för frostskador på känsliga grödor.' });
+  }
+  const et0 = days.slice(0, 5).reduce((a, d) => a + d.et0, 0) / Math.min(5, days.length || 1);
+  notes.push({ icon: 'field', title: `Jorden torkar ut ca ${fmt1(et0)} mm per dygn`,
+    text: 'Avdunstningen (ET₀) de närmaste fem dygnen. Grödan drar mer eller mindre än så beroende på stadium.' });
+  return notes;
+}
+
+const noteList = (notes) => `<ul class="wxnotes">${notes.map((n) => `<li class="${n.status ? `is-${n.status}` : ''}">
+  ${icon(n.icon)}<div><b>${esc(n.title)}</b><span>${esc(n.text)}</span></div></li>`).join('')}</ul>`;
+
+function dayList(days, today, { probability }) {
+  return `<ol class="wxdays">${days.map((d) => `<li class="${d.rain >= 1 ? 'is-wet' : ''}">
+    <span class="wxdays__day"><b>${d.date === today ? 'I dag' : capitalize(weekdayShort(d.date))}</b><span>${dateShort(d.date)}</span></span>
+    <span class="wxdays__sym" title="${esc(symbolText(d.symbol) || '')}">${icon(d.symbol ? symbolIcon(d.symbol) : rainIcon(d.rain))}</span>
+    <span class="wxdays__temp"><b>${temp(d.tMax)}</b><span>${temp(d.tMin)}</span></span>
+    <span class="wxdays__rain"><b>${mmText(d.rain)}</b>${probability && d.rainProb >= 10 ? `<span>${fmt0(d.rainProb)} %</span>` : ''}</span>
+    <span class="wxdays__wind">${icon('wind')}<b>${fmt0(d.wind)}</b><span>m/s</span></span>
+  </li>`).join('')}</ol>`;
+}
+
+const rainIcon = (mm) => (mm >= 3 ? 'rain' : mm >= 0.5 ? 'cloudsun' : 'sun');
+
+function hourStrip(points, now) {
+  const from = points.findIndex((p) => p.t >= now - 30 * 60000);
+  const next = points.slice(Math.max(0, from), Math.max(0, from) + 24).filter((p, i, all) => i === 0 || p.t - all[i - 1].t <= 3600000);
+  return `<div class="wxhours" role="list">${next.map((p, i) => {
+    const { hour } = localParts(p.t);
+    return `<div class="wxhours__h${p.rain >= 0.1 ? ' is-wet' : ''}" role="listitem">
+      <span class="wxhours__time">${i === 0 ? 'Nu' : String(hour).padStart(2, '0')}</span>
+      ${icon(symbolIcon(p.symbol))}
+      <b>${temp(p.temp)}</b>
+      <span class="wxhours__rain">${p.rain >= 0.1 ? fmt1(p.rain) : '–'}</span>
+      <span class="wxhours__wind">${fmt0(p.wind)}</span>
+    </div>`;
+  }).join('')}</div>
+  <p class="hint">Översta raden är klockslaget, sedan temperatur, regn i mm och vind i m/s.</p>`;
+}
+
+export function weather(s, ui, wx, now, days) {
+  const source = seg('wxSource', ui.wxSource, [['smhi', 'Prognos från SMHI'], ['demo', 'Demons väder']]);
+  const head = `<div class="pagehead"><h1>Väder</h1></div>
+    <p class="wxplace">${icon('map')}<span>${esc(s.farm.name)}${s.farm.location ? `, ${fmt2(s.farm.location.lat)}° N ${fmt2(s.farm.location.lon)}° Ö` : ''}</span></p>
+    ${source}`;
+
+  if (ui.wxSource === 'demo') {
+    const days = s.weather.forecast;
+    return `${head}<div class="stack wxstack">
+      <p class="wxnote">${icon('clock')}<span>Simulerat sommarväder, ${dateShort(days[0].date)}–${dateShort(days[days.length - 1].date)}. Det är det här vädret som råden i demon bygger på.</span></p>
+      <section class="card"><header class="card__head"><h2>För bevattningen</h2></header>${noteList(weatherNotes(days, s.today))}</section>
+      <section class="card"><header class="card__head"><h2>Sju dygn</h2></header>${dayList(days, s.today, { probability: false })}</section>
+    </div>`;
+  }
+
+  if (!wx.forecast) {
+    const body = wx.status === 'loading'
+      ? `<p class="wxnote">${icon('clock')}<span>Hämtar prognosen från SMHI …</span></p>`
+      : `<p class="wxnote is-warn">${icon('nosignal')}<span><b>${esc(wx.error || 'Prognosen gick inte att hämta.')}</b> Det finns ingen sparad prognos att visa ännu.</span></p>
+         <button type="button" class="btn btn--ghost" data-action="weather-retry">${icon('undo')}Försök igen</button>`;
+    return `${head}<div class="stack wxstack">${body}</div>`;
+  }
+
+  const f = wx.forecast;
+  const today = localParts(now).date;
+  const nowPoint = f.points.find((p) => p.t >= now - 30 * 60000) || f.points[f.points.length - 1];
+  const rain24 = f.points.filter((p) => p.t > now && p.t <= now + DAY_MS).reduce((a, p) => a + p.rain, 0);
+  const ageMin = (now - wx.fetchedAt) / 60000;
+
+  const status = wx.status === 'stale'
+    ? `<p class="wxnote is-warn">${icon('nosignal')}<span><b>${esc(wx.error)}</b> Visar prognosen som hämtades ${dateShort(localParts(wx.fetchedAt).date)} kl ${clock(wx.fetchedAt)}.</span>
+        <button type="button" class="linkbtn" data-action="weather-retry">Försök igen</button></p>`
+    : `<p class="wxnote">${icon('clock')}<span>SMHI:s prognos från kl ${clock(f.issued)}. Hämtad ${ago(ageMin)}.</span></p>`;
+
+  const nowCard = `<section class="card wxnow">
+    <span class="wxnow__icon">${icon(symbolIcon(nowPoint.symbol))}</span>
+    <div class="wxnow__main">
+      <p class="eyebrow">Nu</p>
+      <p class="big">${tempC(nowPoint.temp)}</p>
+      <p class="wxnow__sym">${esc(symbolText(nowPoint.symbol))}</p>
+    </div>
+    <dl class="wxnow__facts">
+      <div><dt>Vind</dt><dd>${fmt0(nowPoint.wind)} m/s${nowPoint.gust ? ` <span>(byar ${fmt0(nowPoint.gust)})</span>` : ''}</dd></div>
+      <div><dt>Regn kommande dygn</dt><dd>${mmText(rain24)}</dd></div>
+    </dl>
+  </section>`;
+
+  return `${head}<div class="stack wxstack">
+    ${status}
+    ${nowCard}
+    <section class="card"><header class="card__head"><h2>För bevattningen</h2></header>${noteList(weatherNotes(days, today))}</section>
+    <section class="card"><header class="card__head"><h2>Kommande dygnet</h2></header>${hourStrip(f.points, now)}</section>
+    <section class="card"><header class="card__head"><h2>${days.length} dygn</h2></header>${dayList(days, today, { probability: true })}
+      <p class="hint">Procenten är risken för regn. Mängden är ett medelvärde, så det kan bli mer eller mindre.</p></section>
+    <p class="wxsource">Källa: SMHI, öppna data (CC BY 4.0). Dygnssummor och avdunstning är beräknade av LIMNA.
+      Råden i demon bygger fortfarande på simulerat sommarväder, se <button type="button" class="linkbtn" data-action="ui" data-key="wxSource" data-value="demo">Demons väder</button>.</p>
   </div>`;
 }
