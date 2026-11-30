@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Limna – mätboj för bevattningsdammar | Projekt på LTH</title>
-<meta name="description" content="Limna är en solcellsdriven mätboj för bevattningsdammar. Den ska mäta vattennivå och vattenkvalitet dygnet runt och visa det i mobilen. Ett projekt på LTH.">
+<meta name="description" content="Limna är en solcellsdriven mätboj för bevattningsdammar. Den ska mäta vattennivå och vattenkvalitet dygnet runt, och appen hjälper lantbrukare att planera bevattningen med markfukt och väder. Ett projekt på LTH.">
 <link rel="canonical" href="https://limna.se/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#F2EFE7">
@@ -317,6 +317,9 @@ section{position:relative}
 .log .posts a:hover .arrow{transform:translateX(6px)}
 .log .posts a:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
 .log .all{margin-top:28px}
+.log .posts .tm{color:var(--muted);font-size:15px}
+.guides .side{grid-row:auto;grid-column:1 / 13}
+.guides+.team{padding-top:clamp(56px,7vw,96px)}
 
 /* footer: the name set large */
 footer{padding:18px 0 22px;border-top:1px solid var(--line)}
@@ -375,7 +378,7 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
   .log .intro{margin-top:28px}
   .log .feat{grid-column:1 / 9;grid-row:auto}
   .log .posts a{grid-template-columns:1fr auto}
-  .log .posts time{grid-column:1 / 3}
+  .log .posts time,.log .posts .tm{grid-column:1 / 3}
   .team ul{margin-top:44px}
   .team .p6{grid-column:1 / 10;grid-row:auto;margin-top:44px}
   .join .h2,.join .intro,.join .mail{grid-column:1 / 13}
@@ -473,6 +476,7 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
       <h2 class="h2" id="h-boj"><span class="ln"><span>En boj i dammen.</span></span><span class="ln soft"><span>Svaren i mobilen.</span></span></h2>
       <div class="text">
         <p class="rise">Givare under bojen mäter vattnet hela tiden. En solcell och ett batteri driver den hela säsongen, utan kablar till land. Sjunker nivån fort eller tar syret slut larmar den.</p>
+        <p class="rise"><a class="ul" href="matboj/">Så fungerar en mätboj <span class="arrow" aria-hidden="true">→</span></a></p>
       </div>
 
       <ul class="measures" aria-label="Det bojen ska mäta">
@@ -495,7 +499,7 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
       <h2 class="h2" id="h-nytta"><span class="ln"><span>Färre turer till dammen.</span></span><span class="ln soft"><span>Bättre beslut.</span></span></h2>
       <ul>
         <li class="rise"><h3>Vet hur mycket vatten du har</h3><p>Se nivån och hur mycket som finns kvar, och märk ett läckage innan det blir stort.</p></li>
-        <li class="rise"><h3>Vattna lagom</h3><p>För mycket kostar el och pumptid. För lite kostar skörd.</p></li>
+        <li class="rise"><h3>Vattna lagom</h3><p>För mycket kostar el och pumptid. För lite kostar skörd. Appen väger in markfukt och väder, läs mer om <a class="ul" href="smart-bevattning/">smart bevattning</a>.</p></li>
         <li class="rise"><h3>Skydda vattnet och utrustningen</h3><p>Följ syre, pH och grumling, och se när det är dags att syresätta eller filtrera.</p></li>
         <li class="rise"><h3>Slipp åka ut och titta</h3><p>Bojen håller koll åt dig, också mitt i skördetiden.</p></li>
         <li class="rise"><h3>Bygg upp en historik</h3><p>Efter några säsonger har du något att jämföra med när du planerar nästa år.</p></li>
@@ -515,6 +519,21 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
         <h2 class="h2" id="h-app"><span class="ln"><span>Testa appen</span></span><span class="ln soft"><span>innan bojen finns.</span></span></h2>
         <p class="rise">Klicka runt i en påhittad damm, direkt i webbläsaren. Nivån de senaste veckorna, syre och temperatur, och vad du ska göra när något sticker iväg. Värdena är exempel och appen är under utveckling.</p>
         <a class="ul" href="app/">Öppna demo-appen <span class="arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec log guides" id="guider" aria-labelledby="h-guider">
+    <div class="wrap grid">
+      <p class="kicker rise">Guider</p>
+      <h2 class="h2" id="h-guider"><span class="ln"><span>Mer om vatten</span></span><span class="ln soft"><span>och bevattning.</span></span></h2>
+      <p class="intro rise">Det vi har lärt oss om bevattningsdammar, mätning och bevattning, skrivet för dig som odlar.</p>
+      <div class="side">
+        <ol class="posts">
+          <li><a href="bevattningsdamm/"><span class="tm">Guide</span><b>Bevattningsdammen: nivå och vattenkvalitet</b><span class="arrow" aria-hidden="true">→</span></a></li>
+          <li><a href="matboj/"><span class="tm">Guide</span><b>Vad en mätboj är och vad den mäter</b><span class="arrow" aria-hidden="true">→</span></a></li>
+          <li><a href="smart-bevattning/"><span class="tm">Guide</span><b>Smart bevattning med markfuktsensorer</b><span class="arrow" aria-hidden="true">→</span></a></li>
+        </ol>
       </div>
     </div>
   </section>
@@ -577,6 +596,9 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
         <a class="ul" href="app/">Demo-app</a>
         <a class="ul" href="#var-med">Var med</a>
         <a class="ul" href="dagbok/">Dagboken</a>
+        <a class="ul" href="bevattningsdamm/">Bevattningsdamm</a>
+        <a class="ul" href="matboj/">Mätboj</a>
+        <a class="ul" href="smart-bevattning/">Smart bevattning</a>
         <a class="ul" href="https://www.linkedin.com/company/limnaa" target="_blank" rel="noopener">LinkedIn</a>
         <a class="ul" href="integritet.html">Integritetspolicy</a>
       </nav>
