@@ -81,8 +81,10 @@ export function overview(s) {
   const shown = s.alarms.filter((a) => !planned.has(a.id));
   const alarms = shown.length ? `<ul class="alarms">${shown.map(alarmRow).join('')}</ul>` : '';
 
-  const doses = passes.length ? `<ul class="today__doses">${passes.map((t) => `<li><a href="#/aker/${t.fieldId}">
-      <b>${esc(t.fieldName)}</b><span>${fmt0(t.mm)} mm</span>${icon('chevron', 'icon--end')}</a></li>`).join('')}</ul>` : '';
+  // Tonight as a timeline: when each field starts, and when the pump is done.
+  const doses = passes.length ? `<ol class="today__doses">${passes.map((t) => `<li><a href="#/aker/${t.fieldId}">
+      <time>${esc(t.start)}</time><b>${esc(t.fieldName)}</b><span>${fmt0(t.mm)} mm</span>${icon('chevron', 'icon--end')}</a></li>`).join('')}
+      <li class="today__end"><time>${esc(passes[passes.length - 1].end)}</time><span>Klart, pumpen av</span></li></ol>` : '';
 
   const when = passes.length
     ? `<p class="today__when">Starta pumpen ca <b>${passes[0].start}</b>. Klart ca <b>${passes[passes.length - 1].end}</b>.</p>`
@@ -95,9 +97,12 @@ export function overview(s) {
   const action = passes.length
     ? `<button type="button" class="btn btn--primary btn--wide" data-action="done-tonight">${icon('check')}Klart, jag har vattnat</button>`
     : '';
+  // The end of the evening's job gets its own moment: what was done, and where that leaves the pond.
   const done = doneToday.length
-    ? `<p class="today__done">${icon('check')}<span>Avbockat: ${esc(listAnd(doneToday.map((d) => `${d.fieldName} ${fmt0(d.mm)} mm`)))}.
-        <button type="button" class="linkbtn" data-action="undo-today">Ångra</button></span></p>`
+    ? `<div class="today__done" role="status"><span class="today__check">${icon('check')}</span>
+        <div><b>${passes.length ? 'Avbockat' : 'Klart för i natt'}</b>
+        <span>${esc(listAnd(doneToday.map((d) => `${d.fieldName} ${fmt0(d.mm)} mm`)))}. Dammen ${esc(pondGlance(p).toLowerCase())}.</span>
+        <button type="button" class="linkbtn" data-action="undo-today">Ångra</button></div></div>`
     : '';
 
   const why = passes.length ? `<details class="behind"><summary>Varför?</summary>
