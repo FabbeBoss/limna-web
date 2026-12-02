@@ -19,15 +19,42 @@ Svarar inte API:et fungerar appen precis som demon alltid har gjort.
 
 ## Starta
 
+API:et körs i Docker tillsammans med bojkedjan (tjänsten `api` i
+`~/Desktop/Modbus/files/docker-compose.yml`). Samma kommando startar allt:
+
 ```bash
-cd api
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env        # fyll i INFLUX_ORG och INFLUX_TOKEN från bojkedjans .env
-.venv/bin/uvicorn limna_api.main:app --reload --port 8000
+cd ~/Desktop/Modbus/files
+docker compose up -d
+```
+
+Efter ändringar i koden här, bygg om API:et:
+
+```bash
+docker compose up -d --build api
 ```
 
 Öppna <http://localhost:8000/docs> för att prova anropen i webbläsaren.
+
+- **Inställningar** för InfluxDB läser containern ur bojkedjans `.env`, så
+  inget behöver kopieras.
+- **Gårdens databas** ligger i Docker-volymen `api-data`. Den finns kvar vid
+  omstart och ombygge och försvinner bara med `docker compose down -v`.
+- **Kraschar** API:et startar Docker om det av sig själv.
+- **Ligger limna-web någon annanstans** än bredvid Modbus på skrivbordet: sätt
+  `LIMNA_API_DIR` i bojkedjans `.env` till sökvägen till den här mappen.
+
+### Utan Docker, när du ändrar koden
+
+Stoppa containern först, så att port 8000 är ledig:
+
+```bash
+cd ~/Desktop/Modbus/files && docker compose stop api
+cd ~/Desktop/limna-web/api
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env        # fyll i INFLUX_ORG och INFLUX_TOKEN från bojkedjans .env
+.venv/bin/uvicorn limna_api.main:app --reload --port 8000
+```
 
 Utan `INFLUX_URL` och `INFLUX_TOKEN` i `.env` svarar API:et med påhittade
 mätvärden, så att det går att jobba utan databasen. `/api/health` säger vilken

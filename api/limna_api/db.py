@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 import uuid
+from functools import wraps
 from pathlib import Path
 
 SEED_DIR = Path(__file__).resolve().parent.parent / "seed"
@@ -36,11 +38,21 @@ CREATE INDEX IF NOT EXISTS irrigation_farm_date ON irrigation(farm_id, date);
 """
 
 
+def _locked(method):
+    """FastAPI runs requests in parallel threads, and one SQLite connection must not be
+    used by two of them at once. Each call takes the lock, so they queue instead."""
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return call
+
+
 class Store:
     def __init__(self, path: Path | str):
         self._path = str(path)
-        # One connection per request thread is simplest with SQLite; check_same_thread
-        # off plus short transactions keeps it safe for this small API.
+        self._lock = threading.Lock()
+        # One shared connection, used one call at a time (see _locked).
         self._db = sqlite3.connect(self._path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON")
@@ -65,6 +77,7 @@ class Store:
                     "INSERT OR IGNORE INTO farm (id, config, updated_at) VALUES (?, ?, ?)",
                     (farm_id, json.dumps(config, ensure_ascii=False), _now_ms()))
 
+    @_locked
     def ok(self) -> bool:
         try:
             self._db.execute("SELECT 1").fetchone()
@@ -74,10 +87,12 @@ class Store:
 
     # --- Farm ---------------------------------------------------------------
 
+    @_locked
     def farm(self, farm_id: str) -> dict | None:
         row = self._db.execute("SELECT config, updated_at FROM farm WHERE id = ?", (farm_id,)).fetchone()
         return {"config": json.loads(row["config"]), "updatedAt": row["updated_at"]} if row else None
 
+    @_locked
     def save_farm(self, farm_id: str, config: dict) -> dict:
         ts = _now_ms()
         with self._db:
@@ -89,6 +104,7 @@ class Store:
 
     # --- Irrigation log -------------------------------------------------------
 
+    @_locked
     def irrigations(self, farm_id: str, date_from: str | None = None, date_to: str | None = None) -> list[dict]:
         sql = "SELECT * FROM irrigation WHERE farm_id = ?"
         args: list = [farm_id]
@@ -101,6 +117,7 @@ class Store:
         sql += " ORDER BY date, ts"
         return [_irrigation(r) for r in self._db.execute(sql, args)]
 
+    @_locked
     def add_irrigation(self, farm_id: str, entry: dict) -> dict:
         row = {
             "id": entry.get("id") or f"irr-{uuid.uuid4().hex[:12]}",
@@ -120,11 +137,13 @@ class Store:
                 "VALUES (:id, :farm_id, :field_id, :date, :mm, :volume_m3, :source, :ts, :key)", row)
         return _irrigation(row)
 
+    @_locked
     def delete_irrigation(self, farm_id: str, irrigation_id: str) -> bool:
         with self._db:
             cur = self._db.execute("DELETE FROM irrigation WHERE farm_id = ? AND id = ?", (farm_id, irrigation_id))
         return cur.rowcount > 0
 
+    @_locked
     def close(self) -> None:
         self._db.close()
 

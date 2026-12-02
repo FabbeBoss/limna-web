@@ -20,8 +20,10 @@ const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 let base = readUrl();
 let status = base ? 'unknown' : 'off';   // off | unknown | online | offline
 let lastError = '';
-let buoy = null;                         // { buoyId, reading, fetchedAt }
+let buoy = null;                         // { buoyId, reading, history, fetchedAt }
 let buoyTimer = null;
+let buoyFor = null;                      // { id, onChange }: what the polling was last started for
+let reported = null;                     // the status the app was last told about
 let lastTry = 0;
 let queue = Promise.resolve();           // writes go out one at a time, in order
 
@@ -51,7 +53,7 @@ export function setApiUrl(url, onChange) {
   lastError = '';
   buoy = null;
   lastTry = 0;
-  startBuoy(startBuoy.lastId, onChange, { now: true });
+  if (buoyFor) startBuoy(buoyFor.id, onChange, { now: true });
   onChange();
 }
 
@@ -92,14 +94,13 @@ async function call(path, options = {}) {
 
 /** Fetch the buoy's latest reading now and then every minute. Calls onChange when it changes. */
 export function startBuoy(buoyId, onChange, { now = false } = {}) {
-  startBuoy.lastId = buoyId;
+  buoyFor = { id: buoyId, onChange };
   clearInterval(buoyTimer);
   if (!base || !buoyId) return;
   const tick = async () => {
     if (status === 'offline' && Date.now() - lastTry < RETRY_MS) return;
     lastTry = Date.now();
     const before = JSON.stringify(buoy);
-    const was = status;
     try {
       const id = encodeURIComponent(buoyId);
       const r = await call(`/api/buoys/${id}/latest`);
@@ -114,7 +115,12 @@ export function startBuoy(buoyId, onChange, { now = false } = {}) {
     } catch {
       // Keep the last reading we had; status says it is old.
     }
-    if (JSON.stringify(buoy) !== before || status !== was) onChange();
+    // Compare with what the app was last told, not with the status before this tick:
+    // a failed save in between may already have marked the server as away.
+    if (JSON.stringify(buoy) !== before || status !== reported) {
+      reported = status;
+      onChange();
+    }
   };
   buoyTimer = setInterval(tick, BUOY_EVERY_MS);
   if (now || !buoy) tick();

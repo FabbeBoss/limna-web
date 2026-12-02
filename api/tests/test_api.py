@@ -164,3 +164,20 @@ def test_cors_lets_the_local_preview_in(client):
     r = client.options("/api/health", headers={
         "Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in r.headers
+
+
+def test_the_database_takes_many_requests_at_once(tmp_path):
+    """FastAPI answers requests in parallel threads; they share one SQLite connection."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = Store(tmp_path / "parallel.db")
+
+    def log(i):
+        store.add_irrigation("farm-1", {"id": f"p-{i}", "fieldId": "f1", "date": "2026-12-02",
+                                        "mm": 5, "volumeM3": 150})
+        return len(store.irrigations("farm-1"))
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        list(pool.map(log, range(200)))
+    assert len(store.irrigations("farm-1")) == 200
+    store.close()

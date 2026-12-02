@@ -331,7 +331,8 @@ window.addEventListener('resize', () => {
   }, 150);
 });
 
-// New readings arrive every quarter of an hour. Leave the page alone while someone is typing.
+// Redraw every minute: the clock moves, and the demo's readings follow it.
+// Leave the page alone while someone is typing.
 setInterval(() => {
   const active = document.activeElement;
   if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
@@ -345,20 +346,47 @@ if ('serviceWorker' in navigator) {
 // --- The server --------------------------------------------------------------
 // Optional: without an answer the app runs on the simulator and the browser alone.
 
+let wasOnline = false;
+let syncing = false;
+let synced = false;
+
 function onApi() {
+  // The server came back after being away: bring the log up to date without a reload.
+  const online = apiState().status === 'online';
+  if (!online) synced = false;          // anything done from now on must be sent when it returns
+  if (online && !wasOnline && !synced) syncNow();
+  wasOnline = online;
+
   const active = document.activeElement;
   if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
   render();
 }
 
-async function connect() {
-  startBuoy(state.config.pond.buoyId, onApi);
-  const merged = await syncLog(state.config, state.log);
-  if (merged) {
-    state.log = merged;
-    saveState(state);
-    sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+async function syncNow() {
+  if (syncing) return;
+  syncing = true;
+  try {
+    const before = new Set(state.log.map((e) => e.id));
+    const merged = await syncLog(state.config, state.log);
+    if (merged) {
+      // Add only what came from the server. Anything logged or undone here while the
+      // sync was under way is already in state.log and must not be overwritten.
+      const fromServer = merged.filter((e) => !before.has(e.id));
+      const here = new Set(state.log.map((e) => e.id));
+      state.log = [...state.log, ...fromServer.filter((e) => !here.has(e.id))];
+      saveState(state);
+      sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+      synced = true;
+    }
+  } finally {
+    syncing = false;
   }
+}
+
+async function connect() {
+  synced = false;
+  startBuoy(state.config.pond.buoyId, onApi);
+  await syncNow();
   onApi();
 }
 
