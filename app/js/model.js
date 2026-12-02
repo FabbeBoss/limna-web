@@ -7,7 +7,7 @@
 import * as calc from './calc.js';
 import { CROPS, SOILS, STAGE_NAMES } from './crops.js';
 import { simulate } from './sim.js';
-import { FORECAST_DAYS } from './defaults.js';
+import { FORECAST_DAYS, OUTLOOK_DAYS, toReal } from './defaults.js';
 import {
   DAY_MS, addDays, localMidnight, clamp, fmt0, fmt1, fmt2, relDay, relNight,
   clockAfter, capitalize, listAnd,
@@ -29,14 +29,22 @@ const pct = (theta) => fmt1(theta * 100);
  * @param today    ISO date
  * @param now      timestamp
  */
-export function buildSnapshot(config, userLog, demo, today, now) {
+export function buildSnapshot(storedConfig, userLog, demo, today, now) {
+  // Sowing dates are stored in the demo season's frame: move them to the real calendar.
+  const config = {
+    ...storedConfig,
+    fields: storedConfig.fields.map((f) => ({ ...f, sowDate: toReal(f.sowDate, today) })),
+  };
   const sim = simulate(config, demo, today, now);
   const { weather, todayIdx } = sim;
   const forecast = weather.slice(todayIdx, todayIdx + FORECAST_DAYS);
   const pond = buildPond(config, sim, userLog, today, now);
   const fields = config.fields.map((f) => buildField(f, config, sim, forecast, userLog, today));
   const plan = buildPlan(fields, config, pond, forecast, userLog, today);
-  for (const f of fields) f.advice = fieldAdvice(f, plan, forecast, today);
+  for (const f of fields) {
+    f.advice = fieldAdvice(f, plan, forecast, today);
+    f.outlook = fieldOutlook(f, plan);
+  }
   const economy = buildEconomy(fields, plan, config, sim);
   const alarms = buildAlarms(config, pond, fields, now);
 
@@ -67,8 +75,9 @@ function buildPond(config, sim, userLog, today, now) {
   const ageMin = (now - latest.t) / 60000;
   const silent = ageMin > th.silentMin;
 
-  // Water the farmer has ticked off since the last reading is taken off the measured volume.
-  const tickedM3 = sum(userLog.map((e) => e.volumeM3));
+  // Water logged today, since the last reading, is taken off the measured volume.
+  // Earlier days are already in the buoy's level and only explain the water balance.
+  const tickedM3 = sum(userLog.filter((e) => e.date === today).map((e) => e.volumeM3));
   const volume = Math.max(0, calc.pondVolume(latest.lvl, pond) - tickedM3);
   const level = tickedM3 > 0 ? calc.pondLevelFromVolume(volume, pond) : latest.lvl;
   const fullVolume = calc.pondVolume(pond.depth, pond);
@@ -219,8 +228,8 @@ function buildField(field, config, sim, forecast, userLog, today) {
 
   const readings = sim.soil[field.id].readings;
   const measuredTheta = readings[readings.length - 1].theta;
-  // Irrigation ticked off since the reading counts straight away.
-  const tickedMm = sum(userLog.filter((e) => e.fieldId === field.id).map((e) => e.mm));
+  // Irrigation logged today, since the reading, counts straight away. Earlier days are in the sensor's reading.
+  const tickedMm = sum(userLog.filter((e) => e.fieldId === field.id && e.date === today).map((e) => e.mm));
   const deficit = Math.max(0, calc.soilDeficit(measuredTheta, soil, stage.rootDepth) - tickedMm);
   const theta = tickedMm > 0 ? calc.thetaFromDeficit(deficit, soil, stage.rootDepth) : measuredTheta;
 
@@ -234,6 +243,16 @@ function buildField(field, config, sim, forecast, userLog, today) {
   const schedule = calc.irrigationSchedule({ d0: deficit, taw, raw, days, maxDoseMm });
   // The same rule with the rain taken out shows whether it is the forecast that saves the field.
   const scheduleNoRain = calc.irrigationSchedule({ d0: deficit, taw, raw, days: days.map((d) => ({ ...d, rain: 0 })), maxDoseMm });
+
+  // The longer outlook: past the forecast, the forecast's mean ET0 and no rain.
+  const et0Mean = mean(forecast.map((w) => w.et0));
+  const outlookDays = Array.from({ length: OUTLOOK_DAYS }, (_, i) => ({
+    date: addDays(today, i),
+    kc: calc.cropStage(crop, daysSinceSowing + i).kc,
+    et0: forecast[i] ? forecast[i].et0 : et0Mean,
+    rain: forecast[i] ? forecast[i].rain : 0,
+    estimated: !forecast[i],
+  }));
 
   const etcPerDay = mean(days.map((d) => d.kc * d.et0));
   const daysOk = calc.daysWithoutWater(deficit, raw, etcPerDay);
@@ -295,6 +314,7 @@ function buildField(field, config, sim, forecast, userLog, today) {
     schedule,
     rainSaves: scheduleNoRain.events.some((e) => e.night <= 1) && !schedule.events.some((e) => e.night <= 1),
     days,
+    outlookDays,
     priceKrT,
     yieldTHa: field.yieldTHa,
     valueKr,
@@ -406,8 +426,36 @@ function buildPlan(fields, config, pond, forecast, userLog, today) {
     usableNowM3: pond.usable,
     usableAfterM3: remainingM3,
     usableAfterTonightM3: pond.usable - nights[0].totalM3,
-    done: userLog.map((e) => ({ ...e, fieldName: byId.get(e.fieldId)?.name ?? 'Borttaget fält' })),
+    done: userLog
+      .map((e) => ({ ...e, fieldName: byId.get(e.fieldId)?.name ?? 'Borttaget fält' }))
+      .sort((a, b) => (a.date === b.date ? b.ts - a.ts : a.date < b.date ? 1 : -1)),
   };
+}
+
+/**
+ * Day by day soil moisture over the outlook, with the water the plan actually
+ * grants (so a field the pond cannot serve turns red). Status is taken in the
+ * evening, before that night's irrigation:
+ *   ok   = below 80 % of RAW, good moisture
+ *   warn = 80–100 % of RAW, on the edge
+ *   bad  = past RAW, the field should have been watered before this day
+ */
+function fieldOutlook(f, plan) {
+  let d = f.deficit;
+  return f.outlookDays.map((day, i) => {
+    const evening = calc.stepDeficit(d, day, f.taw);
+    const pass = plan.nights[i]?.passes.find((p) => p.fieldId === f.id);
+    const mm = pass ? pass.mm : 0;
+    d = Math.max(0, evening - mm);
+    return {
+      date: day.date,
+      status: evening >= f.raw ? 'bad' : evening >= 0.8 * f.raw ? 'warn' : 'ok',
+      theta: calc.thetaFromDeficit(evening, { fc: f.thetaFc }, f.rootDepth),   // estimated, in the evening
+      mm,
+      hold: !pass && f.schedule.holds.some((h) => h.night === i),
+      estimated: day.estimated,
+    };
+  });
 }
 
 /** The advice for one field, with the sentence that explains it. */

@@ -4,12 +4,31 @@
 // real figures exist. The shape of DEFAULT_CONFIG is the shape the backend
 // database should hold per farm.
 
-// The buoy runs April–October, so the demo plays on a fixed summer day
-// whatever the real date is. The time of day follows the real clock.
+import { dayNum, addDays } from './util.js';
+
+// The buoy runs April–October. The demo shows the real date, but the season is
+// moved in time so that today plays like DEMO_DATE: summer weather and growing
+// crops whatever the real date is. The farm's dates (SEASON_START, sowing) are
+// stored in DEMO_DATE's frame and moved by seasonShift() on the way in and out.
 export const DEMO_DATE = '2026-07-08';
 export const SEASON_START = '2026-04-01';
 export const LATITUDE = 55.7;
 export const FORECAST_DAYS = 7;
+// How far the irrigation plan's moisture outlook reaches. Days past the forecast are estimated.
+export const OUTLOOK_DAYS = 30;
+
+/** The real date today, as an ISO string in local time. */
+export function realToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Days between the real date and the demo season's day. */
+export const seasonShift = (todayIso) => dayNum(todayIso) - dayNum(DEMO_DATE);
+/** A date stored in the demo season's frame, moved to the real calendar. */
+export const toReal = (iso, todayIso) => addDays(iso, seasonShift(todayIso));
+/** A real calendar date, moved back to the demo season's frame for storage. */
+export const toSeason = (iso, todayIso) => addDays(iso, -seasonShift(todayIso));
 
 export const DEFAULT_CONFIG = {
   // The demo farm is made up. Its location and field boundaries are a stand-in on

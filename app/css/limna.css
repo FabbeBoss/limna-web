@@ -538,6 +538,27 @@ details.behind--card summary { min-height: 30px; }
 .dose--hold { background: none; border: 1px dashed #3a6ea5; color: #2c5a8c; font-size: 0.66rem; font-weight: 600; min-width: 0; padding: 0 2px; }
 .dose--none { background: none; color: var(--line); }
 
+/* 20 days of soil moisture: green good, yellow on the edge, red dry. Scrolls sideways, field names stay put. */
+.week--long { min-width: 760px; }
+.week--long.week--week { min-width: 420px; }
+.week--long.week--month { min-width: 1240px; }
+.week--long th:first-child { width: 108px; position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.week--long th, .week--long td { padding: 3px 1px; }
+.week--long thead th { line-height: 1.15; }
+.week--long thead th span { display: block; color: var(--ink-2); font-size: 0.72rem; }
+.week--long .is-est { opacity: 0.55; }
+.week--long .is-est-first { border-left: 1px dashed var(--line-strong); }
+.cell { display: grid; place-items: center; width: 100%; height: 30px; border-radius: 4px; font-weight: 600; font-size: 0.8rem; }
+.cell--ok { background: var(--ok-bg); color: var(--ok); }
+.cell--warn { background: var(--warn-bg); color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn-line); }
+.cell--bad { background: var(--bad-bg); color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad-line); }
+.cell--dose { box-shadow: inset 0 -3px 0 #3a6ea5; color: #234f73; }
+.cell--now { box-shadow: inset 0 0 0 2px var(--brand); }
+.cell--hold { font-size: 0.6rem; color: #2c5a8c; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 0.82rem; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .cell { width: 16px; height: 16px; }
+
 .plancard { border-left-width: 3px; border-left-style: solid; }
 .plancard--tonight { border-left-color: var(--warn-solid); }
 .plancard--short { border-left-color: var(--bad); }
@@ -566,6 +587,14 @@ details.behind--card summary { min-height: 30px; }
 .donelist div { display: flex; flex-direction: column; }
 .donelist span { font-size: 0.86rem; color: var(--muted); }
 .donelist .btn { margin-top: 0; }
+
+.btn--log { margin-top: 0; }
+.logform form { display: grid; gap: 14px; margin-top: 6px; }
+.logform__fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.logform__fields .check + .check { border-top: 1px solid var(--line); }
+.logform .limit, .logform .hint { margin: 0; }
+.logform__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.logform__actions .btn { margin-top: 0; min-height: 54px; flex: 1 1 160px; }
 
 /* --- Economy --------------------------------------------------------------- */
 

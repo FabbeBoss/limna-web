@@ -3,8 +3,9 @@
 
 import { buildSnapshot } from './model.js';
 import { loadState, saveState, freshState } from './store.js';
-import { DEMO_DATE } from './defaults.js';
+import { realToday, toSeason } from './defaults.js';
 import { CROPS } from './crops.js';
+import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
 import { icon } from './icons.js';
@@ -14,7 +15,7 @@ import * as views from './views.js';
 let state = loadState();
 
 // Choices that only affect what is shown, not the farm's data.
-const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null };
+const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null };
 
 const NAV = [
   { route: 'oversikt', label: 'Översikt', icon: 'home' },
@@ -26,12 +27,8 @@ const NAV = [
   { route: 'installningar', label: 'Inställningar', icon: 'settings', extra: true },
 ];
 
-/** The demo plays on a fixed summer day, at the real time of day. */
-function demoNow() {
-  const real = new Date();
-  return new Date(+DEMO_DATE.slice(0, 4), +DEMO_DATE.slice(5, 7) - 1, +DEMO_DATE.slice(8, 10),
-    real.getHours(), real.getMinutes()).getTime();
-}
+/** The demo runs on the real date and clock; the simulation makes it play like midsummer. */
+const demoNow = () => Date.now();
 
 function currentRoute() {
   const [route, param] = location.hash.replace(/^#\/?/, '').split('/');
@@ -69,7 +66,7 @@ let lastSnapshot = null;
 
 function render({ keepScroll = true } = {}) {
   const { route, param } = currentRoute();
-  const snapshot = buildSnapshot(state.config, state.log, state.demo, DEMO_DATE, demoNow());
+  const snapshot = buildSnapshot(state.config, state.log, state.demo, realToday(), demoNow());
   lastSnapshot = snapshot;
   if (!ui.priceCrop || !snapshot.economy.prices.some((p) => p.cropId === ui.priceCrop)) {
     ui.priceCrop = snapshot.economy.prices[0]?.cropId ?? null;
@@ -84,7 +81,7 @@ function render({ keepScroll = true } = {}) {
   let html;
   if (route === 'damm') html = views.pond(snapshot, ui);
   else if (route === 'aker') html = param ? views.fieldDetail(snapshot, param) : views.fields(snapshot, ui);
-  else if (route === 'plan') html = views.plan(snapshot);
+  else if (route === 'plan') html = views.plan(snapshot, ui);
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);
   else if (route === 'larm') html = views.alarms(snapshot);
   else if (route === 'installningar') html = views.settings(snapshot, state.demo);
@@ -132,6 +129,8 @@ function onSettingChange(input) {
     if (!Number.isFinite(value) || value < 0 || (value === 0 && !mayBeZero)) return render();
   } else if (input.type === 'date') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return render();
+    // The form shows real dates; the farm keeps them in the demo season's frame.
+    if (/sowDate$/.test(path)) value = toSeason(value, realToday());
   } else {
     value = value.trim();
     if (!value && /name$/.test(path)) return render();
@@ -147,6 +146,57 @@ function onSettingChange(input) {
   commit();
 }
 
+// --- Logging irrigation by hand -------------------------------------------
+
+// The open form is a draft in ui, so the minute-by-minute re-render keeps what has been filled in.
+function onLogInput(input) {
+  const draft = ui.log;
+  if (!draft) return;
+  const key = input.dataset.log;
+  if (key === 'field') {
+    draft.fields = draft.fields.filter((id) => id !== input.value);
+    if (input.checked) draft.fields.push(input.value);
+  } else {
+    draft[key] = input.value;
+  }
+  draft.error = '';
+}
+
+function saveLog() {
+  const draft = ui.log;
+  const mm = Number(String(draft.mm).replace(',', '.'));
+  const fields = state.config.fields.filter((f) => draft.fields.includes(f.id));
+  let error = '';
+  if (!fields.length) error = 'Välj minst ett fält.';
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) error = 'Ange ett datum.';
+  else if (draft.date > realToday()) error = 'Datumet kan inte ligga i framtiden.';
+  else if (!Number.isFinite(mm) || mm <= 0) error = 'Ange hur många millimeter du vattnade.';
+  else if (mm > 100) error = 'Mer än 100 mm på en gång verkar för mycket. Kontrollera siffran.';
+  if (error) {
+    draft.error = error;
+    return render();
+  }
+  const ts = demoNow();
+  for (const f of fields) {
+    state.log.push({
+      id: `manual-${f.id}#${ts}`, key: `manual-${f.id}-${draft.date}`, fieldId: f.id, date: draft.date,
+      mm, volumeM3: mm * f.areaHa * M3_PER_MM_HA, ts, source: 'manual',
+    });
+  }
+  ui.log = null;
+  commit();
+}
+
+document.addEventListener('submit', (ev) => {
+  if (ev.target.dataset.form !== 'log') return;
+  ev.preventDefault();
+  saveLog();
+});
+
+document.addEventListener('input', (ev) => {
+  if (ev.target.dataset.log) onLogInput(ev.target);
+});
+
 // --- Events ----------------------------------------------------------------
 
 document.addEventListener('click', (ev) => {
@@ -154,7 +204,16 @@ document.addEventListener('click', (ev) => {
   if (!el) return;
   const action = el.dataset.action;
 
-  if (action === 'ui') {
+  if (action === 'log-open') {
+    // Start with the fields the plan wanted tonight ticked, if any.
+    const tonight = lastSnapshot?.plan.tonight.passes.map((p) => p.fieldId) ?? [];
+    ui.log = { fields: [...new Set(tonight)], date: realToday(), mm: '', error: '' };
+    render();
+    document.querySelector('.logform')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else if (action === 'log-cancel') {
+    ui.log = null;
+    render();
+  } else if (action === 'ui') {
     ui[el.dataset.key] = el.dataset.value;
     render();
   } else if (action === 'done') {
@@ -162,7 +221,7 @@ document.addEventListener('click', (ev) => {
       id: `${el.dataset.key}#${Date.now()}`,
       key: el.dataset.key,
       fieldId: el.dataset.field,
-      date: DEMO_DATE,
+      date: realToday(),
       mm: Number(el.dataset.mm),
       volumeM3: Number(el.dataset.m3),
       ts: demoNow(),
@@ -172,13 +231,13 @@ document.addEventListener('click', (ev) => {
     // The home screen's one button ticks off every pass planned for tonight.
     for (const p of lastSnapshot?.plan.tonight.passes ?? []) {
       state.log.push({
-        id: `${p.key}#${Date.now()}`, key: p.key, fieldId: p.fieldId, date: DEMO_DATE,
+        id: `${p.key}#${Date.now()}`, key: p.key, fieldId: p.fieldId, date: realToday(),
         mm: p.mm, volumeM3: p.volumeM3, ts: demoNow(),
       });
     }
     commit();
   } else if (action === 'undo-today') {
-    state.log = state.log.filter((e) => e.date !== DEMO_DATE);
+    state.log = state.log.filter((e) => e.date !== realToday());
     commit();
   } else if (action === 'undo') {
     state.log = state.log.filter((e) => e.id !== el.dataset.id);
@@ -198,7 +257,7 @@ document.addEventListener('click', (ev) => {
       name: `Fält ${state.config.fields.length + 1}`,
       areaHa: 2,
       crop: 'potatis',
-      sowDate: '2026-05-01',
+      sowDate: '2026-05-01', // in the demo season's frame, like DEFAULT_CONFIG
       soil: 'lattlera',
       yieldTHa: CROPS.potatis.yieldTHa,
       sensorId: '',
@@ -216,7 +275,10 @@ document.addEventListener('click', (ev) => {
 
 document.addEventListener('change', (ev) => {
   const el = ev.target;
-  if (el.dataset.path) onSettingChange(el);
+  if (el.dataset.log) {
+    onLogInput(el);
+    if (el.dataset.log !== 'date') render(); // the volume line follows the fields and the dose
+  } else if (el.dataset.path) onSettingChange(el);
   else if (el.dataset.demo) {
     state.demo[el.dataset.demo] = el.checked;
     commit();

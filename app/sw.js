@@ -2,7 +2,7 @@
 // Network first, so a new version always wins when there is a connection;
 // the cached copy is only used when the network does not answer.
 
-const CACHE = 'limna-v3';
+const CACHE = 'limna-v5';
 const SHELL = [
   './', 'index.html', 'css/limna.css', 'icon.svg', 'manifest.webmanifest',
   'js/app.js', 'js/views.js', 'js/model.js', 'js/calc.js', 'js/sim.js', 'js/crops.js',
