@@ -181,7 +181,11 @@ function liveBuoy(live, now) {
   const r = live?.reading;
   if (!r) return null;
   const ageMin = Math.max(0, (now - Date.parse(r.t)) / 60000);
-  return { reading: r, ageMin, old: ageMin > LIVE_LIMITS.oldMin };
+  // History as plain numbers for the chart: time in ms, the buoy's own field names.
+  const history = (live.history || [])
+    .map((row) => ({ ...row, t: Date.parse(row.t) }))
+    .filter((row) => Number.isFinite(row.t));
+  return { reading: r, ageMin, old: ageMin > LIVE_LIMITS.oldMin, history };
 }
 
 function liveQuality(real) {

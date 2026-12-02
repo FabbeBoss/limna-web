@@ -210,7 +210,13 @@ function timeTicks(points, range) {
   const t0 = points[0].x;
   const t1 = points[points.length - 1].x;
   const ticks = [];
-  if (range === 'day') {
+  if (range === 'hours') {
+    const start = new Date(t0);
+    start.setMinutes(0, 0, 0);
+    for (let t = start.getTime() + 3600000; t <= t1; t += 3600000) {
+      ticks.push({ x: t, label: `${String(new Date(t).getHours()).padStart(2, '0')}:00` });
+    }
+  } else if (range === 'day') {
     const start = new Date(t0);
     start.setMinutes(0, 0, 0);
     for (let t = start.getTime(); t <= t1; t += 3600000) {
@@ -270,6 +276,29 @@ function pondChart(s, ui) {
   });
 }
 
+/** pH from the buoy, the last six hours, like the pH panel in Grafana. Redrawn every minute. */
+function liveChartCard(live) {
+  const points = live.history.filter((r) => Number.isFinite(r.ph)).map((r) => ({ x: r.t, y: r.ph }));
+  const last = live.reading.ph;
+  const chart = points.length
+    ? chartSlot('live-ph', {
+      height: 220,
+      unit: '',
+      digits: 2,
+      label: `pH i dammen de senaste sex timmarna, uppmätt av bojen. Senaste värde ${fmt2(last)}.`,
+      series: [{ name: 'pH', color: TEAL, points }],
+      xTicks: timeTicks(points, 'hours'),
+      xLabel: (x) => clock(x),
+    })
+    : '<p class="muted">Bojen har inga pH-värden de senaste sex timmarna.</p>';
+  return `<section class="card card--span">
+      <header class="card__head"><h2>pH, senaste 6 timmarna</h2>
+        <span class="livetag"><i aria-hidden="true"></i>Från bojen · uppdateras varje minut</span></header>
+      ${chart}
+      <p class="hint">Medel per 2 minuter, samma data som Grafana. Senaste mätning ${clock(Date.parse(live.reading.t))}: pH ${fmt2(last)}.</p>
+    </section>`;
+}
+
 function balanceBlock(b) {
   const rows = [
     ['Bevattning och annat uttag', -b.usedM3],
@@ -322,6 +351,8 @@ export function pond(s, ui) {
         ? `<p class="hint">pH, grumlighet och redox mäts av bojen${p.live.old ? `, senast ${clock(Date.parse(p.live.reading.t))}` : ''}. Nivå, volym, syre och temperatur är simulerade tills bojen har givare för dem.</p>`
         : ''}
     </section>
+
+    ${p.live ? liveChartCard(p.live) : ''}
 
     <section class="card card--span">
       <header class="card__head card__head--wrap"><h2>Mätvärden över tid</h2>

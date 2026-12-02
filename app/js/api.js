@@ -12,6 +12,8 @@ const URL_KEY = 'limna.api.url';
 const TIMEOUT_MS = 5000;
 const BUOY_EVERY_MS = 60000;   // the buoy sends about once a minute
 const RETRY_MS = 30000;        // without an answer, try again at most this often
+export const HISTORY_HOURS = 6;   // like Grafana's dashboard (now-6h)
+const HISTORY_EVERY = '2m';       // means over 2 minutes: smooth, but a new point shows within minutes
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
@@ -99,8 +101,16 @@ export function startBuoy(buoyId, onChange, { now = false } = {}) {
     const before = JSON.stringify(buoy);
     const was = status;
     try {
-      const r = await call(`/api/buoys/${encodeURIComponent(buoyId)}/latest`);
-      buoy = r.notFound ? { buoyId, reading: null, fetchedAt: Date.now() } : { buoyId, reading: r.reading, fetchedAt: Date.now() };
+      const id = encodeURIComponent(buoyId);
+      const r = await call(`/api/buoys/${id}/latest`);
+      // The same window as Grafana's dashboard: the last 6 hours, averaged over short windows.
+      const h = await call(`/api/buoys/${id}/readings?hours=${HISTORY_HOURS}&every=${HISTORY_EVERY}`);
+      buoy = {
+        buoyId,
+        reading: r.notFound ? null : r.reading,
+        history: h.notFound ? [] : h.readings,
+        fetchedAt: Date.now(),
+      };
     } catch {
       // Keep the last reading we had; status says it is old.
     }

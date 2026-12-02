@@ -468,6 +468,10 @@ a.glance__row:hover b { color: var(--ink-2); }
 .tile--pending { border-top-style: dashed; }
 .tile__live { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--water-deep); }
 .tile__live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--water); }
+.livetag { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-s); font-weight: 600; color: var(--water-deep); }
+.livetag i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--water); }
+.livetag i::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--water); opacity: 0; animation: live-pulse 2s ease-out infinite; }
+@keyframes live-pulse { from { transform: scale(0.5); opacity: 0.7; } to { transform: scale(1.4); opacity: 0; } }
 .tile--pending .tile__value { color: var(--muted); }
 
 .balance li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; }
@@ -905,5 +909,6 @@ details.behind--card summary { min-height: 30px; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
   .today__check, .today__check::after { animation: none; }
+  .livetag i::after { animation: none; }
   .card--link:hover, .btn:active, .btn:hover .icon:last-child, .brand:hover .brand__ic { transform: none; }
 }
