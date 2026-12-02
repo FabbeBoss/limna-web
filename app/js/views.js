@@ -312,11 +312,15 @@ export function pond(s, ui) {
       <header class="card__head"><h2>Nyckeltal</h2><span class="muted">${clock(p.latest.t)}, ${ago(p.latest.ageMin)}</span></header>
       <div class="tiles">${p.metrics.map((m) => m.pending
         ? `<div class="tile tile--pending"><span class="tile__label">${m.label}</span><b class="tile__value">–</b><span class="tile__normal">Givaren kommer senare</span></div>`
-        : `<div class="tile tile--${m.status}">
+        : `<div class="tile tile--${m.status}${m.live ? ' tile--live' : ''}">
             <span class="tile__label">${m.label}${m.status === 'warn' || m.status === 'bad' ? icon(m.status) : ''}</span>
             <b class="tile__value">${m.value} <small>${m.unit}</small></b>
             <span class="tile__normal">${m.normal}</span>
+            ${m.live ? '<span class="tile__live">Från bojen</span>' : ''}
           </div>`).join('')}</div>
+      ${p.live
+        ? `<p class="hint">pH, grumlighet och redox mäts av bojen${p.live.old ? `, senast ${clock(Date.parse(p.live.reading.t))}` : ''}. Nivå, volym, syre och temperatur är simulerade tills bojen har givare för dem.</p>`
+        : ''}
     </section>
 
     <section class="card card--span">
@@ -337,10 +341,17 @@ export function pond(s, ui) {
       <header class="card__head"><h2>Vattenkvalitet</h2></header>
       <ul class="notes">${p.quality.map((q) => `<li class="note note--${q.status}">${icon(q.status)}<div><b>${esc(q.title)}</b><span>${esc(q.text)}</span></div></li>`).join('')}</ul>
       <header class="card__head card__head--sub"><h2>Bojen</h2></header>
-      ${facts([
+      ${facts(p.live ? [
+        ['Boj', esc(p.buoyId)],
+        ['Senaste mätning', `${clock(Date.parse(p.live.reading.t))}, ${ago(p.live.ageMin)}`],
+        ...(Number.isFinite(p.live.reading.batt) ? [['Batteri', `${fmt1(p.live.reading.batt)} V`]] : []),
+        ...(Number.isFinite(p.live.reading.temp_d) ? [['Termometrarna skiljer', `${fmt1(p.live.reading.temp_d)} °C`]] : []),
+        ['Data', 'Från bojen, via servern'],
+      ] : [
         ['Boj', esc(p.buoyId)],
         ['Senaste mätning', `${clock(p.latest.t)}, ${ago(p.latest.ageMin)}`],
         ['Batteri', `${fmt0(p.latest.batt)} %`],
+        ['Data', 'Simulerad'],
       ])}
     </section>
   </div>`;
@@ -750,7 +761,14 @@ const select = (label, path, value, options) => `<label class="fld">
     .map(([v, name]) => `<option value="${v}"${v === value ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></span>
 </label>`;
 
-export function settings(s, demo) {
+function apiPill(api) {
+  if (api.status === 'online') return pill('ok', 'Ansluten');
+  if (api.status === 'off') return '<span class="tag">Av</span>';
+  if (api.status === 'unknown') return '<span class="tag">Ansluter…</span>';
+  return pill('warn', 'Ingen kontakt');
+}
+
+export function settings(s, demo, api = { status: 'off', url: '' }) {
   const c = s.config;
   const cropOptions = Object.entries(CROPS).map(([id, crop]) => [id, crop.name]);
   const soilOptions = Object.entries(SOILS).map(([id, soil]) => [id, soil.name]);
@@ -766,6 +784,18 @@ export function settings(s, demo) {
       <label class="check"><input type="checkbox" data-demo="silent"${demo.silent ? ' checked' : ''}><span><b>Bojen är tyst</b> Ingen mätning på tre timmar. Appen visar senast kända värden.</span></label>
       <label class="check"><input type="checkbox" data-demo="lowBattery"${demo.lowBattery ? ' checked' : ''}><span><b>Lågt batteri i bojen</b></span></label>
       <button type="button" class="btn btn--ghost" data-action="reset">${icon('undo')}Återställ demon</button>
+    </section>
+
+    <section class="card">
+      <header class="card__head"><h2>Server</h2>${apiPill(api)}</header>
+      <p class="card__line">${api.status === 'online'
+        ? 'Appen hämtar bojens mätvärden från servern och sparar bevattningsloggen där, så att alla mobiler på gården ser samma sak.'
+        : api.status === 'off'
+          ? 'Ingen server är vald. Appen visar simulerade mätvärden och sparar bara i den här webbläsaren.'
+          : `${esc(api.error || 'Ingen kontakt med servern än.')} Appen fortsätter med simulerade mätvärden och sparar i webbläsaren tills servern svarar.`}</p>
+      <div class="form"><label class="fld"><span class="fld__label">Serverns adress</span>
+        <span class="fld__in"><input type="url" inputmode="url" data-api-url value="${esc(api.url)}" placeholder="http://localhost:8000"></span>
+        <span class="fld__hint">Lämna tomt för att bara använda demon.</span></label></div>
     </section>
 
     <section class="card">

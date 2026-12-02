@@ -138,6 +138,15 @@ def test_the_apps_own_log_ids_are_accepted(client):
     assert r.status_code == 201 and r.json()["id"] == "manual-f2#1796229000000"
 
 
+def test_the_apps_key_is_kept_and_a_retry_is_harmless(client):
+    body = {"id": "f1:2026-12-02#1", "key": "f1:2026-12-02", "fieldId": "f1",
+            "date": "2026-12-02", "mm": 26, "volumeM3": 780}
+    assert client.post("/api/farms/farm-1/irrigations", json=body).status_code == 201
+    assert client.post("/api/farms/farm-1/irrigations", json=body).status_code == 201
+    listed = client.get("/api/farms/farm-1/irrigations").json()["irrigations"]
+    assert len(listed) == 1 and listed[0]["key"] == "f1:2026-12-02"
+
+
 @pytest.mark.parametrize("body", [
     {"fieldId": "f9", "date": "2026-12-01", "mm": 25, "volumeM3": 750},     # no such field
     {"fieldId": "f1", "date": "igår", "mm": 25, "volumeM3": 750},           # not a date

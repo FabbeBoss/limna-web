@@ -28,8 +28,9 @@ const pct = (theta) => fmt1(theta * 100);
  * @param demo     { scenario, silent, lowBattery }
  * @param today    ISO date
  * @param now      timestamp
+ * @param live     the buoy's real latest reading from the API, { reading, fetchedAt }, or null
  */
-export function buildSnapshot(storedConfig, userLog, demo, today, now) {
+export function buildSnapshot(storedConfig, userLog, demo, today, now, live = null) {
   // Sowing dates are stored in the demo season's frame: move them to the real calendar.
   const config = {
     ...storedConfig,
@@ -38,7 +39,7 @@ export function buildSnapshot(storedConfig, userLog, demo, today, now) {
   const sim = simulate(config, demo, today, now);
   const { weather, todayIdx } = sim;
   const forecast = weather.slice(todayIdx, todayIdx + FORECAST_DAYS);
-  const pond = buildPond(config, sim, userLog, today, now);
+  const pond = buildPond(config, sim, userLog, today, now, live);
   const fields = config.fields.map((f) => buildField(f, config, sim, forecast, userLog, today));
   const plan = buildPlan(fields, config, pond, forecast, userLog, today);
   for (const f of fields) {
@@ -68,7 +69,7 @@ export function buildSnapshot(storedConfig, userLog, demo, today, now) {
 
 // --- Pond ------------------------------------------------------------------
 
-function buildPond(config, sim, userLog, today, now) {
+function buildPond(config, sim, userLog, today, now, live) {
   const { pond, thresholds: th } = config;
   const { weather, todayIdx } = sim;
   const latest = sim.pond.latest;
@@ -132,6 +133,7 @@ function buildPond(config, sim, userLog, today, now) {
   }
 
   const dayMinDo = Math.min(...series.day.map((p) => p.do));
+  const real = liveBuoy(live, now);
   return {
     name: pond.name,
     buoyId: pond.buoyId,
@@ -153,12 +155,64 @@ function buildPond(config, sim, userLog, today, now) {
     status,
     balance: { week: addUp(lastWeek, soFarToday), season: addUp(season, soFarToday) },
     series,
-    quality: waterQuality(latest, dayMinDo, th),
-    metrics: pondMetrics(latest, level, volume, fullVolume, pond, th),
+    quality: [...waterQuality(latest, dayMinDo, th), ...liveQuality(real)],
+    metrics: pondMetrics(latest, level, volume, fullVolume, pond, th, real),
+    live: real,
   };
 }
 
-function pondMetrics(latest, level, volume, fullVolume, pond, th) {
+// --- The buoy's real readings, from the API --------------------------------
+//
+// The buoy has measured pH, ORP and turbidity since the sensor change on
+// 2026-11-23, but not the water level or oxygen. Those stay simulated in the
+// demo until a level sensor is fitted. The limits below are the buoy chain's
+// starting points (alarm_limits in laptop/poller.py), to be set with the farmer
+// for the real pond; only the battery limit is decided.
+
+export const LIVE_LIMITS = {
+  phLow: 6.0, phHigh: 9.0,
+  turbHigh: 50,        // NTU: clogs filters and drippers
+  battLowV: 12.4,      // volt, the same as the alarm rule in Grafana
+  tempDiffC: 0.8,      // the two thermometers disagree more than their datasheets allow
+  oldMin: 30,          // a reading older than this is shown as old
+};
+
+function liveBuoy(live, now) {
+  const r = live?.reading;
+  if (!r) return null;
+  const ageMin = Math.max(0, (now - Date.parse(r.t)) / 60000);
+  return { reading: r, ageMin, old: ageMin > LIVE_LIMITS.oldMin };
+}
+
+function liveQuality(real) {
+  if (!real) return [];
+  const r = real.reading;
+  const L = LIVE_LIMITS;
+  const out = [];
+  if (Number.isFinite(r.ph) && (r.ph < L.phLow || r.ph > L.phHigh)) {
+    out.push({
+      status: 'warn', title: r.ph > L.phHigh ? 'Högt pH' : 'Lågt pH',
+      text: r.ph > L.phHigh
+        ? `pH ${fmt1(r.ph)}, uppmätt av bojen. Över ${fmt0(L.phHigh)} fastnar kalk i droppslangar.`
+        : `pH ${fmt1(r.ph)}, uppmätt av bojen. Under ${fmt0(L.phLow)} angrips metall i pump och rör.`,
+    });
+  }
+  if (Number.isFinite(r.turb) && r.turb > L.turbHigh) {
+    out.push({
+      status: 'warn', title: 'Grumligt vatten',
+      text: `${fmt0(r.turb)} NTU, uppmätt av bojen. Kontrollera filtret innan du bevattnar. Efter regn går det ofta över.`,
+    });
+  }
+  if (Number.isFinite(r.temp_d) && r.temp_d > L.tempDiffC) {
+    out.push({
+      status: 'warn', title: 'Bojens termometrar är oense',
+      text: `De skiljer ${fmt1(r.temp_d)} °C. En av givarna kan ha börjat visa fel. Kontrollera bojen.`,
+    });
+  }
+  return out;
+}
+
+function pondMetrics(latest, level, volume, fullVolume, pond, th, real = null) {
   const low = pond.hMin + th.levelMarginM;
   return [
     {
@@ -181,9 +235,42 @@ function pondMetrics(latest, level, volume, fullVolume, pond, th) {
       normal: `Normalt under ${WARM_WATER_C} °C`,
       status: latest.temp >= WARM_WATER_C ? 'warn' : 'ok',
     },
-    { key: 'ph', label: 'pH', pending: true },
-    { key: 'turb', label: 'Grumlighet', pending: true },
+    ...liveMetrics(real),
   ];
+}
+
+/** pH, turbidity and ORP from the buoy when the API answers, otherwise placeholders. */
+function liveMetrics(real) {
+  const r = real?.reading;
+  const L = LIVE_LIMITS;
+  if (!r) {
+    return [
+      { key: 'ph', label: 'pH', pending: true },
+      { key: 'turb', label: 'Grumlighet', pending: true },
+    ];
+  }
+  const out = [];
+  if (Number.isFinite(r.ph)) {
+    out.push({
+      key: 'ph', label: 'pH', value: fmt1(r.ph), unit: '', live: true,
+      normal: `Normalt ${fmt1(L.phLow)}–${fmt1(L.phHigh)}`,
+      status: r.ph < L.phLow || r.ph > L.phHigh ? 'warn' : 'ok',
+    });
+  }
+  if (Number.isFinite(r.turb)) {
+    out.push({
+      key: 'turb', label: 'Grumlighet', value: fmt0(r.turb), unit: 'NTU', live: true,
+      normal: `Normalt under ${fmt0(L.turbHigh)} NTU`,
+      status: r.turb > L.turbHigh ? 'warn' : 'ok',
+    });
+  }
+  if (Number.isFinite(r.orp)) {
+    out.push({
+      key: 'orp', label: 'Redox (ORP)', value: fmt0(r.orp), unit: 'mV', live: true,
+      normal: 'Gräns sätts för dammen', status: 'none',
+    });
+  }
+  return out;
 }
 
 function waterQuality(latest, dayMinDo, th) {
@@ -599,6 +686,14 @@ function buildAlarms(config, pond, fields, now) {
       id: `dry-${f.id}`, severity: 'warn', title: `Torrt fält: ${f.name}`,
       text: `Markfukt ${pct(f.theta)} %, gränsen för ${f.cropName.split(' ')[0].toLowerCase()} går vid ${pct(f.thetaDry)} %.`,
       href: `#/aker/${f.id}`,
+    });
+  }
+  const realBatt = pond.live?.reading?.batt;
+  if (Number.isFinite(realBatt) && realBatt < LIVE_LIMITS.battLowV) {
+    out.push({
+      id: 'batt-live', severity: 'warn', title: 'Lågt batteri i bojen',
+      text: `${fmt1(realBatt)} V, gränsen är ${fmt1(LIVE_LIMITS.battLowV)} V. Kontrollera solpanelen.`,
+      href: '#/damm',
     });
   }
   if (latest.batt < th.battLow) {

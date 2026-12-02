@@ -94,6 +94,7 @@ class IrrigationIn(BaseModel):
     source: str = Field(default="manual", pattern=r"^(manual|pump)$")
     id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_#:-]{1,80}$")
     ts: int | None = None
+    key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_#:-]{1,80}$")
 
 
 # --- Routes -------------------------------------------------------------------

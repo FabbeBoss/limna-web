@@ -9,11 +9,16 @@ import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
 import { weatherState, refreshWeather, dailySummary } from './weather.js';
+import { apiState, startBuoy, syncLog, pushChanges, setApiUrl } from './api.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
 import * as views from './views.js';
 
 let state = loadState();
+
+// What the server was last told, so each change sends only what is new.
+const copy = (x) => JSON.parse(JSON.stringify(x));
+let sent = { log: copy(state.log), config: JSON.stringify(state.config) };
 
 // Choices that only affect what is shown, not the farm's data.
 const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi' };
@@ -68,7 +73,7 @@ let lastSnapshot = null;
 
 function render({ keepScroll = true } = {}) {
   const { route, param } = currentRoute();
-  const snapshot = buildSnapshot(state.config, state.log, state.demo, realToday(), demoNow());
+  const snapshot = buildSnapshot(state.config, state.log, state.demo, realToday(), demoNow(), apiState().buoy);
   lastSnapshot = snapshot;
   if (!ui.priceCrop || !snapshot.economy.prices.some((p) => p.cropId === ui.priceCrop)) {
     ui.priceCrop = snapshot.economy.prices[0]?.cropId ?? null;
@@ -87,7 +92,7 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);
   else if (route === 'vader') html = weatherView(snapshot);
   else if (route === 'larm') html = views.alarms(snapshot);
-  else if (route === 'installningar') html = views.settings(snapshot, state.demo);
+  else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState());
   else html = views.overview(snapshot);
   view.innerHTML = html;
   view.dataset.route = route;
@@ -127,6 +132,9 @@ function weatherView(snapshot) {
 
 function commit() {
   saveState(state);
+  const config = JSON.stringify(state.config);
+  pushChanges(state.config, sent.log, state.log, config !== sent.config);
+  sent = { log: copy(state.log), config };
   render();
 }
 
@@ -297,6 +305,11 @@ document.addEventListener('click', (ev) => {
 
 document.addEventListener('change', (ev) => {
   const el = ev.target;
+  if ('apiUrl' in el.dataset) {
+    setApiUrl(el.value, onApi);
+    connect();
+    return;
+  }
   if (el.dataset.log) {
     onLogInput(el);
     if (el.dataset.log !== 'date') render(); // the volume line follows the fields and the dose
@@ -329,7 +342,28 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+// --- The server --------------------------------------------------------------
+// Optional: without an answer the app runs on the simulator and the browser alone.
+
+function onApi() {
+  const active = document.activeElement;
+  if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
+  render();
+}
+
+async function connect() {
+  startBuoy(state.config.pond.buoyId, onApi);
+  const merged = await syncLog(state.config, state.log);
+  if (merged) {
+    state.log = merged;
+    saveState(state);
+    sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+  }
+  onApi();
+}
+
 render({ keepScroll: false });
+connect();
 
 // Fetch the forecast in the background, so it is there when the weather page is opened.
 refreshWeather(state.config.farm.location, onWeather);

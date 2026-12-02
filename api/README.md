@@ -2,7 +2,20 @@
 
 En liten backend för bondeappen. Den lämnar ut bojens mätvärden ur InfluxDB och
 håller gårdens egna uppgifter (inställningar och loggade bevattningar) i SQLite.
-Det här är första skelettet: appen i `app/` använder det inte än.
+
+Appen i `app/` använder API:et när det svarar (`app/js/api.js`):
+
+- **Dammen** visar bojens riktiga pH, grumlighet och redox, märkta "Från bojen",
+  och batteriet i volt. Nivå, volym, syre och temperatur är fortfarande
+  simulerade: bojen har inga givare för dem än, men nivån ska finnas i
+  slutprodukten.
+- **Bevattningsloggen** sparas på servern. En bevattning eller ett ångrande
+  som görs utan kontakt skickas när servern svarar igen.
+- **Inställningar › Server** visar om appen är ansluten och vilken adress den
+  använder. Lokalt är det `http://localhost:8000`, på limna.se ingen (där finns
+  ingen server än).
+
+Svarar inte API:et fungerar appen precis som demon alltid har gjort.
 
 ## Starta
 

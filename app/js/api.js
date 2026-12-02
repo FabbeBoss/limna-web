@@ -1,0 +1,209 @@
+// The link to LIMNA's API (api/ in this repo): the buoy's real readings and the
+// farm's irrigation log on a server instead of only in this browser.
+//
+// Everything here is optional. When no API answers, the app works exactly as the
+// demo always has: readings from the simulator, the log in the browser.
+//
+// Address: http://localhost:8000 when the app itself runs on localhost, none on
+// limna.se (there is no public API yet). Settings can change it; the choice is
+// kept in this browser.
+
+const URL_KEY = 'limna.api.url';
+const TIMEOUT_MS = 5000;
+const BUOY_EVERY_MS = 60000;   // the buoy sends about once a minute
+const RETRY_MS = 30000;        // without an answer, try again at most this often
+
+const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+let base = readUrl();
+let status = base ? 'unknown' : 'off';   // off | unknown | online | offline
+let lastError = '';
+let buoy = null;                         // { buoyId, reading, fetchedAt }
+let buoyTimer = null;
+let lastTry = 0;
+let queue = Promise.resolve();           // writes go out one at a time, in order
+
+function readUrl() {
+  try {
+    const saved = localStorage.getItem(URL_KEY);
+    if (saved !== null) return saved;
+  } catch {
+    // Blocked storage: use the default.
+  }
+  return isLocal ? 'http://localhost:8000' : '';
+}
+
+export function apiState() {
+  return { url: base, status, error: lastError, buoy };
+}
+
+/** Change the address ('' turns the API off). */
+export function setApiUrl(url, onChange) {
+  base = url.trim().replace(/\/+$/, '');
+  try {
+    localStorage.setItem(URL_KEY, base);
+  } catch {
+    // Kept for this visit only.
+  }
+  status = base ? 'unknown' : 'off';
+  lastError = '';
+  buoy = null;
+  lastTry = 0;
+  startBuoy(startBuoy.lastId, onChange, { now: true });
+  onChange();
+}
+
+async function call(path, options = {}) {
+  if (!base) throw new Error('no api');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}${path}`, {
+      ...options,
+      headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+      signal: controller.signal,
+    });
+    if (res.status >= 500) throw new Error(`Servern svarade ${res.status}.`);
+    status = 'online';
+    lastError = '';
+    if (res.status === 404) return { notFound: true };
+    if (!res.ok) {
+      // The server is there but refused this one (bad data): not an outage.
+      const err = new Error(`Servern tog inte emot det (${res.status}).`);
+      err.refused = true;
+      lastError = err.message;
+      throw err;
+    }
+    return res.status === 204 ? null : await res.json();
+  } catch (err) {
+    if (!err.refused) {
+      status = 'offline';
+      lastError = err.name === 'AbortError' || err instanceof TypeError ? 'Ingen kontakt med servern.' : err.message;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// --- The buoy --------------------------------------------------------------
+
+/** Fetch the buoy's latest reading now and then every minute. Calls onChange when it changes. */
+export function startBuoy(buoyId, onChange, { now = false } = {}) {
+  startBuoy.lastId = buoyId;
+  clearInterval(buoyTimer);
+  if (!base || !buoyId) return;
+  const tick = async () => {
+    if (status === 'offline' && Date.now() - lastTry < RETRY_MS) return;
+    lastTry = Date.now();
+    const before = JSON.stringify(buoy);
+    const was = status;
+    try {
+      const r = await call(`/api/buoys/${encodeURIComponent(buoyId)}/latest`);
+      buoy = r.notFound ? { buoyId, reading: null, fetchedAt: Date.now() } : { buoyId, reading: r.reading, fetchedAt: Date.now() };
+    } catch {
+      // Keep the last reading we had; status says it is old.
+    }
+    if (JSON.stringify(buoy) !== before || status !== was) onChange();
+  };
+  buoyTimer = setInterval(tick, BUOY_EVERY_MS);
+  if (now || !buoy) tick();
+}
+
+// --- The irrigation log ---------------------------------------------------------
+
+/**
+ * Bring this browser's log and the server's together: entries only on the server
+ * are added here, entries only here are sent up (logged while offline).
+ * Returns the merged log, or null when the server could not be reached.
+ */
+export async function syncLog(config, log) {
+  if (!base) return null;
+  const farmId = encodeURIComponent(config.farm.id);
+  try {
+    // The farm as set up in this browser goes first, so the server knows every field
+    // an irrigation can be logged on (fields added before the server was there too).
+    await call(`/api/farms/${farmId}`, { method: 'PUT', body: JSON.stringify(config) });
+    // Undos made while the server was away go before anything is read back.
+    await sendUndos(farmId);
+    const r = await call(`/api/farms/${farmId}/irrigations`);
+    const undone = readUndone();
+    const server = new Map(r.irrigations.map((e) => [e.id, e]));
+    const here = new Set(log.map((e) => e.id));
+    const merged = [...log, ...r.irrigations.filter((e) => !here.has(e.id) && !undone.has(e.id))];
+    // Pretend the server's entries were already sent, so only the missing ones go up.
+    if (log.some((e) => !server.has(e.id))) pushChanges(config, log.filter((e) => server.has(e.id)), log, false);
+    return merged;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Send what changed between two versions of the log: new entries are posted,
+ * removed ones deleted. The farm goes first when it changed, so a new field is
+ * known before an irrigation on it arrives. Fire and forget: the app never waits.
+ */
+export function pushChanges(config, oldLog, newLog, configChanged) {
+  if (!base) return;
+  const farmId = encodeURIComponent(config.farm.id);
+  const before = new Set(oldLog.map((e) => e.id));
+  const after = new Set(newLog.map((e) => e.id));
+  const added = newLog.filter((e) => !before.has(e.id));
+  const removed = oldLog.filter((e) => !after.has(e.id));
+  if (!added.length && !removed.length && !configChanged) return;
+  // Remember undos at once: if the server is away, they must not come back with the next sync.
+  if (removed.length) writeUndone(new Set([...readUndone(), ...removed.map((e) => e.id)]));
+  const farm = JSON.stringify(config);
+  queue = queue.then(async () => {
+    try {
+      if (configChanged) await call(`/api/farms/${farmId}`, { method: 'PUT', body: farm });
+      for (const e of added) {
+        try {
+          await call(`/api/farms/${farmId}/irrigations`, { method: 'POST', body: JSON.stringify(toApi(e)) });
+        } catch (err) {
+          if (!err.refused) throw err;   // one bad entry must not hold back the rest
+        }
+      }
+      await sendUndos(farmId);
+    } catch {
+      // Offline: the browser still has the log, and syncLog sends it next time.
+    }
+  });
+}
+
+/** Undos the server has not confirmed yet, kept in this browser. */
+const UNDONE_KEY = 'limna.api.undone';
+
+function readUndone() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(UNDONE_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
+
+function writeUndone(ids) {
+  try {
+    localStorage.setItem(UNDONE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Kept only until the page closes.
+  }
+}
+
+async function sendUndos(farmId) {
+  for (const id of readUndone()) {
+    // 404 means it was never there or is already gone: done either way.
+    await call(`/api/farms/${farmId}/irrigations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const left = readUndone();
+    left.delete(id);
+    writeUndone(left);
+  }
+}
+
+function toApi(e) {
+  return {
+    id: e.id, key: e.key, fieldId: e.fieldId, date: e.date, mm: e.mm,
+    volumeM3: e.volumeM3, ts: e.ts, source: e.source === 'pump' ? 'pump' : 'manual',
+  };
+}

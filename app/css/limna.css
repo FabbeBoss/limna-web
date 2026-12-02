@@ -466,6 +466,8 @@ a.glance__row:hover b { color: var(--ink-2); }
 .tile--bad { border-top: 2px solid var(--bad); }
 .tile--bad .tile__label { color: var(--bad); }
 .tile--pending { border-top-style: dashed; }
+.tile__live { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--water-deep); }
+.tile__live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--water); }
 .tile--pending .tile__value { color: var(--muted); }
 
 .balance li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; }

@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS irrigation (
   mm          REAL NOT NULL,
   volume_m3   REAL NOT NULL,
   source      TEXT NOT NULL,          -- 'manual' (logged in the app), later 'pump'
-  ts          INTEGER NOT NULL        -- ms since 1970, when it was logged
+  ts          INTEGER NOT NULL,       -- ms since 1970, when it was logged
+  key         TEXT                    -- the app's own key for the planned pass, if any
 );
 CREATE INDEX IF NOT EXISTS irrigation_farm_date ON irrigation(farm_id, date);
 """
@@ -44,7 +45,15 @@ class Store:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)
+        self._migrate()
         self._seed()
+
+    def _migrate(self) -> None:
+        """Columns added after a database was first made."""
+        cols = {r["name"] for r in self._db.execute("PRAGMA table_info(irrigation)")}
+        if "key" not in cols:
+            with self._db:
+                self._db.execute("ALTER TABLE irrigation ADD COLUMN key TEXT")
 
     def _seed(self) -> None:
         """The demo farm, so a fresh database answers the same as the demo app."""
@@ -102,11 +111,13 @@ class Store:
             "volume_m3": entry["volumeM3"],
             "source": entry.get("source", "manual"),
             "ts": entry.get("ts") or _now_ms(),
+            "key": entry.get("key"),
         }
         with self._db:
+            # The same id twice is the app retrying after a lost answer: keep the first.
             self._db.execute(
-                "INSERT INTO irrigation (id, farm_id, field_id, date, mm, volume_m3, source, ts) "
-                "VALUES (:id, :farm_id, :field_id, :date, :mm, :volume_m3, :source, :ts)", row)
+                "INSERT OR IGNORE INTO irrigation (id, farm_id, field_id, date, mm, volume_m3, source, ts, key) "
+                "VALUES (:id, :farm_id, :field_id, :date, :mm, :volume_m3, :source, :ts, :key)", row)
         return _irrigation(row)
 
     def delete_irrigation(self, farm_id: str, irrigation_id: str) -> bool:
@@ -123,6 +134,7 @@ def _irrigation(r) -> dict:
     return {
         "id": r["id"], "fieldId": r["field_id"], "date": r["date"], "mm": r["mm"],
         "volumeM3": r["volume_m3"], "source": r["source"], "ts": r["ts"],
+        **({"key": r["key"]} if r["key"] else {}),
     }
 
 
