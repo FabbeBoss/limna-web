@@ -420,3 +420,123 @@ SIDOR2 = [
 "more": ["droppbevattning", "nar-ska-man-bevattna", "sensorstyrd-bevattning"],
 },
 ]
+
+# ---------------------------------------------------------------------------
+# Omgång 4: kalkylator och grönsaker
+KALK = """
+<form class="calc" id="kalk" onsubmit="return false" aria-describedby="kalk-ut">
+<label><span>Dammens yta</span><input type="number" inputmode="decimal" min="0" step="any" name="yta" value="5000"><em>m²</em></label>
+<label><span>Användbart djup kvar</span><input type="number" inputmode="decimal" min="0" step="any" name="djup" value="150"><em>cm</em></label>
+<label><span>Areal att bevattna</span><input type="number" inputmode="decimal" min="0" step="any" name="ha" value="10"><em>ha</em></label>
+<label><span>Giva</span><input type="number" inputmode="decimal" min="0" step="any" name="mm" value="25"><em>mm</em></label>
+<label><span>Metod</span><select name="metod"><option value="1.15">Kanon</option><option value="1">Ramp eller dropp</option></select><em></em></label>
+</form>
+<div class="calc-ut" id="kalk-ut" aria-live="polite">
+<p><b id="k-vol">–</b><span>kubikmeter i dammen</span></p>
+<p><b id="k-giva">–</b><span>kubikmeter per giva</span></p>
+<p><b id="k-cm">–</b><span>centimeter sänkning per giva</span></p>
+<p><b id="k-antal">–</b><span>hela givor kvar</span></p>
+</div>
+<script>
+(() => {
+  const f = document.getElementById("kalk"), $ = id => document.getElementById(id);
+  const fmt = n => isFinite(n) ? Math.round(n).toLocaleString("sv-SE") : "–";
+  const calc = () => {
+    const v = k => parseFloat(String(f.elements[k].value).replace(",", ".")) || 0;
+    const vol = v("yta") * v("djup") / 100;
+    const giva = v("ha") * v("mm") * 10 * parseFloat(f.elements.metod.value);
+    $("k-vol").textContent = fmt(vol);
+    $("k-giva").textContent = fmt(giva);
+    $("k-cm").textContent = v("yta") ? (giva / v("yta") * 100).toLocaleString("sv-SE", {maximumFractionDigits: 1}) : "–";
+    $("k-antal").textContent = giva ? Math.floor(vol / giva).toLocaleString("sv-SE") : "–";
+  };
+  f.addEventListener("input", calc); calc();
+})();
+</script>"""
+
+SIDOR2 += [
+{
+"slug": "bevattningskalkylator",
+"title": "Bevattningskalkylator: hur många givor räcker dammen till? | Limna",
+"desc": "Räkna ut hur många bevattningar din bevattningsdamm räcker till. Fyll i dammens yta, djup, areal och giva i millimeter, så får du kubikmeter per giva och hur mycket nivån sjunker.",
+"og_title": "Hur många givor räcker dammen till?",
+"og_desc": "En enkel kalkylator för bevattningsdammen: kubikmeter, millimeter och hektar.",
+"h1": ("Hur länge räcker", "dammen?"),
+"h1_plain": "Bevattningskalkylator för bevattningsdammen",
+"crumb": "Bevattningskalkylator",
+"lead": "Fyll i dammens yta och hur mycket djup du har kvar, hur många hektar du ska bevattna och hur stor givan är. Kalkylatorn visar hur många givor vattnet räcker till och hur mycket nivån sjunker för varje.",
+"img": "sjo", "caption": "Tio centimeter i dammen kan vara skillnaden mellan en giva till och ingen.",
+"published": PUB, "modified": PUB,
+"about": ["bevattningskalkylator", "bevattningsdamm", "bevattningsgiva", "vattenvolym"],
+"sections": [
+("kalkylator", "Kalkylatorn", KALK),
+("sa-raknar", "Så räknar kalkylatorn", """
+<ul class="dots">
+<li><b>Vatten i dammen</b> = yta i m² × djup i meter. 5&nbsp;000 m² och 1,5 m ger 7&nbsp;500 m³.</li>
+<li><b>Vatten per giva</b> = hektar × millimeter × 10. 1 mm på en hektar är 10 m³, så 25 mm på 10 hektar är 2&nbsp;500 m³.</li>
+<li><b>Förluster med kanon.</b> Jordbruksverket rekommenderar att lägga på ungefär 15 procent för det som avdunstar och driver iväg. Med ramp och dropp är förlusterna mindre, och kalkylatorn räknar då utan påslag.</li>
+<li><b>Sänkning per giva</b> = vatten per giva ÷ dammens yta.</li>
+</ul>"""),
+("felkallor", "Det kalkylatorn inte vet", """
+<ul class="dots">
+<li><b>Sluttande kanter.</b> De flesta dammar är smalare nedtill, så ytan minskar när nivån sjunker. Räkna med en yta mitt emellan den du har nu och den vid botten, eller räkna några decimeter i taget.</li>
+<li><b>Bottnen går inte att använda.</b> Det sista vattnet är ofta slammigt och varmt, och pumpens intag måste ligga under ytan. Fyll därför i det användbara djupet, inte hela.</li>
+<li><b>Avdunstning och läckage.</b> En varm, blåsig sommarvecka tar vatten från dammens yta även när du inte bevattnar.</li>
+<li><b>Tillrinning och regn.</b> Fyller något på dammen under säsongen räcker vattnet längre.</li>
+</ul>
+<p>Ju oftare du läser av nivån, desto bättre stämmer räkningen. Läs mer om att <a class="ul" href="../bevattningsdamm/">mäta nivån i bevattningsdammen</a> och om hur stor givan bör vara i <a class="ul" href="../nar-ska-man-bevattna/">När ska man bevattna?</a></p>"""
++ src(JV)),
+("limna", "Samma räkning, varje dag", """
+<p>Limna är ett projekt på LTH. Vi bygger en <a class="ul" href="../matboj/">mätboj</a> som ska mäta nivån i dammen löpande, och en app som gör den här räkningen åt dig med aktuell nivå. Bojen är under utveckling, men i <a class="ul" href="../app/">demo-appen</a> kan du redan se hur det är tänkt, med en påhittad gård där appen visar hur länge dammen räcker.</p>"""),
+],
+"faq": [
+("Hur många kubikmeter är 1 mm bevattning på en hektar?", "10 kubikmeter. 25 mm på en hektar är alltså 250 kubikmeter."),
+("Hur räknar man ut volymen i en damm?", "Ungefär yta gånger djup. Eftersom kanterna oftast sluttar blir det mer rättvisande att använda en medelyta, eller att räkna en bit av djupet i taget."),
+("Hur mycket sjunker dammen vid en bevattning?", "Dela vattnet du tar ut med dammens yta. 2 500 kubikmeter ur en damm på 5 000 kvadratmeter sänker nivån ungefär 50 centimeter."),
+],
+"more": ["nar-ska-man-bevattna", "bevattningsdamm", "anlagga-bevattningsdamm"],
+},
+# ---------------------------------------------------------------------------
+{
+"slug": "bevattning-gronsaker",
+"title": "Bevattning av frilandsgrönsaker: lök, morot, kål och gurka | Limna",
+"desc": "Råd om bevattning av grönsaker på friland: givor i millimeter för lök, morot, kål, broccoli och frilandsgurka, när vattnet behövs mest och vad ojämn bevattning ger för problem.",
+"og_title": "Bevattning av frilandsgrönsaker",
+"og_desc": "Givor och känsliga perioder för lök, morot, kål, broccoli och gurka.",
+"h1": ("Bevattning av", "frilandsgrönsaker."),
+"h1_plain": "Bevattning av frilandsgrönsaker",
+"crumb": "Bevattning av grönsaker",
+"lead": "Grönsaker på friland har grunda rötter, högt värde per hektar och ofta en kort period där vattnet avgör kvaliteten. Här är vad Jordbruksverkets odlingsbeskrivningar säger om bevattning av några vanliga grödor.",
+"img": "gard", "caption": "Små givor ofta, och jämn fukt när skörden sätts.",
+"published": PUB, "modified": PUB,
+"about": ["bevattning grönsaker", "frilandsgrönsaker", "lök", "morot", "kål", "gurka"],
+"sections": [
+("allmant", "Det som gäller de flesta grönsaker", """
+<ul class="dots">
+<li><b>Små givor till sådd och plantering.</b> Rötterna är korta i början, så vattnet ska stanna i ytan.</li>
+<li><b>Jämn fukt när skörden sätts.</b> Ojämn tillgång, torka följt av mycket vatten, ger sprickor och sämre kvalitet i flera grödor.</li>
+<li><b>Inte för stora givor.</b> Mycket vatten på en gång kan slamma igen jorden, kyla ned den och spola ut näring.</li>
+<li><b>Bevattna natt eller morgon.</b> Bladen hinner torka under dagen, vilket minskar risken för svampangrepp.</li>
+</ul>"""),
+("lok", "Lök", """
+<p>Löken har grunda rötter. Ge högst 10 till 15 mm per gång tidigt på säsongen och 15 till 20 mm senare. Håll jämn fukt åtminstone fram till mitten av juli. Torka direkt efter sådd eller plantering ger ojämn utveckling. När blasten börjar falla hjälper torka i stället avmognaden.</p>"""),
+("morot", "Morot", """
+<p>För groningen behövs täta givor på 5 till 8 mm. När plantorna har etablerat sig gynnar en torrare period att rötterna växer på djupet. Behovet är störst när blasten täcker raderna. Sena växlingar mellan torka och regn kan ge sprickor. Bevattning från fyra till fem örblad kan minska risken för skorv.</p>"""),
+("kal", "Blomkål, broccoli och kålrot", """
+<p>Vattna med små givor flera gånger efter plantering tills plantorna har rotat sig, och se till att klumpen är blöt när den planteras. Blomkål som får torka bildar sämre bladtäckning över huvudet och skörden drar ut på tiden. Broccoli ska inte heller torka, men för mycket vatten ger utlakning och syrefattig jord. Kålrot klarar sig ofta utan bevattning, men ojämn tillgång ökar risken för sprickor.</p>"""),
+("gurka", "Frilandsgurka", """
+<p>Räkna med 15 till 20 mm per giva. Större givor kan kyla jorden. Droppslang, en per rad, är det bästa alternativet. Behovet är störst när frukterna sätts. Torka då ger blom- och fruktfall och kan göra gurkorna beska. Läs mer om <a class="ul" href="../droppbevattning/">droppbevattning</a>.</p>"""
++ src(("Jordbruksverket, Ekologisk grönsaksodling på friland – odlingsbeskrivningar", "https://www2.jordbruksverket.se/download/18.6158fe7914f8dfce46a8f47c/1441265400554/p10_12.pdf"), JV)),
+("vatten", "Tänk på vattnets kvalitet", """
+<p>Många grönsaker äts råa. Vatten från dammar och vattendrag kan bära bakterier, och de sista dagarna före skörd bör bara vatten av dricksvattenkvalitet användas. Läs mer i guiden om <a class="ul" href="../vattenkvalitet-bevattningsvatten/">bevattningsvattnets kvalitet</a>, och om vad du gör vid <a class="ul" href="../algblomning-bevattningsdamm/">algblomning i dammen</a>.</p>"""),
+("limna", "Mät i stället för att gissa", """
+<p>Med grunda rötter är marginalerna små. En <a class="ul" href="../markfuktsensor/">markfuktsensor</a> i raden visar när det är dags. Limna, ett projekt på LTH, bygger en <a class="ul" href="../matboj/">mätboj</a> för bevattningsdammen och en app där markfukt, väder och vattnet i dammen ska finnas på samma ställe.</p>"""),
+],
+"faq": [
+("Hur mycket ska man vattna lök?", "Enligt Jordbruksverkets odlingsbeskrivning högst 10 till 15 mm per gång tidigt på säsongen och 15 till 20 mm senare, med jämn fukt fram till mitten av juli."),
+("Varför spricker morötter?", "Sprickor kommer ofta av sena växlingar mellan torka och mycket vatten. Jämnare bevattning under tillväxten minskar risken."),
+("Vilken bevattning är bäst för grönsaker?", "För radodlade grönsaker med högt värde ger droppbevattning jämn fukt, torra blad och möjlighet att gödsla med vattnet. Kanon och ramp är vanligare på större arealer."),
+],
+"more": ["droppbevattning", "vattenkvalitet-bevattningsvatten", "bevattning-potatis"],
+},
+]

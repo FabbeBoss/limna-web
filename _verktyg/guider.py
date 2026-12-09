@@ -19,6 +19,17 @@ EXTRA_CSS = """
 .hub .arrow{font-size:20px}
 .hub a:hover .arrow{transform:translateX(6px)}
 .hub a:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
+.calc{display:grid;gap:0;max-width:34em;margin-top:8px}
+.calc label{display:grid;grid-template-columns:1fr 9em 2.4em;gap:12px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line)}
+.calc input,.calc select{font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--ink);padding:4px 0;width:100%;text-align:right;border-radius:0}
+.calc select{text-align:left}
+.calc input:focus,.calc select:focus{outline:2px solid var(--gold);outline-offset:2px}
+.calc em{font-style:normal;color:var(--muted)}
+.calc-ut{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px;margin-top:36px;max-width:34em}
+.calc-ut p{margin:0;display:grid}
+.calc-ut b{font-weight:400;font-size:clamp(34px,4vw,56px);letter-spacing:-.03em;line-height:1}
+.calc-ut span{color:var(--muted);font-size:15px;margin-top:6px}
+@media (max-width:560px){.calc label{grid-template-columns:1fr 7em 2em}}
 @media (max-width:560px){h1{font-size:clamp(34px,11vw,52px)}}
 @media (max-width:900px){.hub a{grid-template-columns:1fr auto}.hub span.d{grid-column:1 / 2}}
 """
@@ -41,9 +52,11 @@ GUIDER = [
     ("bevattningsdamm", "Bevattningsdammen", "Så håller du koll på nivå och vattenkvalitet"),
     ("anlagga-bevattningsdamm", "Anlägga en bevattningsdamm", "Vattenuttag, anmälan, stöd och placering"),
     ("matboj", "Mätbojen", "Vad en mätboj gör och vad den mäter"),
+    ("bevattningskalkylator", "Bevattningskalkylator", "Hur många givor räcker dammen till?"),
     ("bevattningsmetoder", "Kanon, ramp eller dropp?", "Så skiljer sig bevattningsmetoderna i vatten, energi och arbete"),
     ("droppbevattning", "Droppbevattning", "Vad det sparar, vad det kostar och vad som brukar gå fel"),
     ("bevattning-potatis", "Bevattning av potatis", "Hur mycket, när i säsongen och varför jämn fukt är viktigast"),
+    ("bevattning-gronsaker", "Bevattning av grönsaker", "Givor och känsliga perioder för lök, morot, kål och gurka"),
     ("algblomning-bevattningsdamm", "Algblomning i dammen", "Tecken, risker för grödan och hur du förebygger"),
     ("vattenkvalitet-bevattningsvatten", "Bevattningsvattnets kvalitet", "E. coli, riktvärden och provtagning"),
     ("torka-lantbruk", "Torka och vattenbrist", "Så förbereder du bevattningen inför en torr sommar"),
