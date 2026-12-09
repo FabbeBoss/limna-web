@@ -100,7 +100,7 @@ function render({ keepScroll = true } = {}) {
   mountMap(view, selectOnMap);
   if (keepScroll) window.scrollTo(0, scroll);
   else window.scrollTo(0, 0);
-  document.title = `${NAV.find((n) => n.route === route).label} · LIMNA`;
+  document.title = `${NAV.find((n) => n.route === route).label} · Limnas demo-app`;
 }
 
 /** Tapping a field or the pond on the map shows it underneath. Tapping it again, or the ground, clears it. */
