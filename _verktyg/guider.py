@@ -168,6 +168,13 @@ def las_mer(slugs):
 """
 
 
+def srcset(f, w):
+    """srcset med de mindre varianter som _verktyg/bilder.py har skapat."""
+    img = ROT / "img"
+    delar = [f"../img/{f[:-5]}-{b}.webp {b}w" for b in (480, 800, 1200) if (img / f"{f[:-5]}-{b}.webp").exists()]
+    return f' srcset="{", ".join(delar + [f"../img/{f} {w}w"])}"' if delar else ""
+
+
 def strip_tags(s):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s)).strip()
 
@@ -205,7 +212,7 @@ def guide(p):
       <p class="lead rise">{p['lead']}</p>
     </header>
 
-    <figure class="wrap cover rise"><img src="../img/{f}" width="{w}" height="{h}" alt="{esc(alt)}" fetchpriority="high"><figcaption>{p['caption']}</figcaption></figure>
+    <figure class="wrap cover rise"><img src="../img/{f}"{srcset(f, w)} sizes="(min-width: 1440px) 1320px, 92vw" width="{w}" height="{h}" alt="{esc(alt)}" fetchpriority="high"><figcaption>{p['caption']}</figcaption></figure>
 
     <div class="wrap grid art">
       <nav class="toc" aria-label="Innehåll"><h2>På den här sidan</h2><ol>{toc}</ol></nav>

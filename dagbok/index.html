@@ -165,6 +165,9 @@ dialog .x{position:absolute;top:14px;right:var(--gut);background:none;border:0;p
   .ln>span,.rise,.pic button,.pic img{transition:none!important;transform:none!important;opacity:1!important;clip-path:none!important}
 }
 </style>
+<!-- data för flödet: laddas i head så att sidan inte hoppar när inläggen ritas ut -->
+<script src="inlagg.js"></script>
+<script src="bilder/storlekar.js"></script>
 </head>
 <body>
 <header class="wrap top">
@@ -217,7 +220,6 @@ dialog .x{position:absolute;top:14px;right:var(--gut);background:none;border:0;p
   <figure><img id="bigImg" alt=""><figcaption id="bigCap"></figcaption></figure>
 </dialog>
 
-<script src="inlagg.js"></script>
 <script>
 (() => {
   const D = window.DAGBOK || { inlagg: [], agenda: [] };
@@ -228,6 +230,15 @@ dialog .x{position:absolute;top:14px;right:var(--gut);background:none;border:0;p
   $("#justNu").textContent = D.justNu || "";
   $("#agenda").innerHTML = (D.agenda || []).map(a => `<li><b>${esc(a.nar)}</b><span>${esc(a.vad)}</span></li>`).join("");
 
+  // mindre bildvarianter (dagbok/bilder/storlekar.js, skapas av _verktyg/bilder.py)
+  const S = window.BILDSTORLEKAR || {};
+  const storlek = (src, sizes) => {
+    const s = S[src];
+    if (!s) return "";
+    const set = s[2].map(b => `${src.replace(/\.webp$/, `-${b}.webp`)} ${b}w`).concat(`${src} ${s[0]}w`).join(", ");
+    return ` srcset="${esc(set)}" sizes="${sizes}" width="${s[0]}" height="${s[1]}"`;
+  };
+
   const posts = [...(D.inlagg || [])].sort((a, b) => b.datum.localeCompare(a.datum));
   $("#count").textContent = posts.length === 1 ? "1 inlägg" : `${posts.length} inlägg`;
 
@@ -237,7 +248,7 @@ dialog .x{position:absolute;top:14px;right:var(--gut);background:none;border:0;p
     const small = d ? `${MAN[m - 1]} ${y}` : `${y}`;
     const pics = (p.bilder || []).slice(0, 3);
     const num = p.siffra ? `<p class="num"><b>${esc(p.siffra[0])}</b><span>${esc(p.siffra[1])}</span></p>` : "";
-    const fig = pics.map(b => `<figure class="pic"><button type="button" data-src="${esc(b.src)}" data-cap="${esc(b.text || "")}" aria-label="Visa bilden större: ${esc(b.alt)}"><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"></button>${b.text ? `<figcaption>${esc(b.text)}</figcaption>` : ""}</figure>`).join("");
+    const fig = pics.map((b, i) => `<figure class="pic"><button type="button" data-src="${esc(b.src)}" data-cap="${esc(b.text || "")}" aria-label="Visa bilden större: ${esc(b.alt)}"><img src="${esc(b.src)}"${storlek(b.src, pics.length === 1 || (pics.length === 3 && i === 0) ? "(min-width: 1240px) 1100px, 100vw" : "(min-width: 1240px) 600px, (min-width: 700px) 46vw, 100vw")} alt="${esc(b.alt)}" loading="lazy" decoding="async"></button>${b.text ? `<figcaption>${esc(b.text)}</figcaption>` : ""}</figure>`).join("");
     return `<article class="post grid" id="d-${esc(p.datum)}">
       <div class="when rise"><time datetime="${esc(p.datum)}"><span class="day${d ? "" : " m"}">${big}</span><span class="mon">${small}</span></time>${num}</div>
       <div class="body">
