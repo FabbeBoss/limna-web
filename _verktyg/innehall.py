@@ -131,7 +131,7 @@ SIDOR = [
 <li><b>1 mm på 1 hektar</b> = 10 kubikmeter</li>
 <li><b>25 mm på 1 hektar</b> = 250 kubikmeter</li>
 </ul>
-<div class="ex"><b>Räkneexempel.</b> Du vill ge 25 mm på 12 hektar <a class="ul" href="../bevattning-potatis/">potatis</a>. Det är 12 × 250 = 3 000 kubikmeter. Har dammen 20 000 kubikmeter användbart vatten räcker den till ungefär sex sådana givor, om inget regn eller tillrinning kommer emellan.</div>
+<div class="ex"><b>Räkneexempel.</b> Du vill ge 25 mm på 12 hektar <a class="ul" href="../bevattning-potatis/">potatis</a>. Det är 12 × 250 = 3 000 kubikmeter. Har dammen 20 000 kubikmeter användbart vatten räcker den till ungefär sex sådana givor, om inget regn eller tillrinning kommer emellan. Räkna på din egen damm med <a class="ul" href="../bevattningskalkylator/">bevattningskalkylatorn</a>.</div>
 <p>Därför är nivån i <a class="ul" href="../bevattningsdamm/">bevattningsdammen</a> lika viktig som markfukten. Den säger hur många givor du har kvar att fördela.</p>"""),
 ("giva", "Hur stor ska givan vara?", """
 <p>En giva ska fylla på rotzonen utan att vattnet rinner förbi rötterna. På friland ligger givorna ofta runt 20 till 30 mm. På sandjord blir de mindre, på lerjord kan de vara större.</p>

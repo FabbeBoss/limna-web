@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IoT i lantbruket: uppkopplade sensorer på gården | Limna</title>
+<meta name="description" content="Vad IoT i lantbruket är och vad det används till: väderstationer, markfuktsensorer, nivåmätning i dammar och tankar, och larm. Vad du ska tänka på kring täckning, batterier och data.">
+<link rel="canonical" href="https://limna.se/iot-lantbruk/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#F2EFE7">
+<meta property="og:site_name" content="Limna">
+<meta property="og:locale" content="sv_SE">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://limna.se/iot-lantbruk/">
+<meta property="og:title" content="IoT i lantbruket">
+<meta property="og:description" content="Uppkopplade sensorer på gården: vad de gör och vad du ska tänka på.">
+<meta property="og:image" content="https://limna.se/img/delning.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/favicon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<link rel="preload" href="../fonts/albert-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Article",
+   "headline": "IoT i lantbruket: uppkopplade sensorer på gården",
+   "description": "Vad IoT i lantbruket är och vad det används till: väderstationer, markfuktsensorer, nivåmätning i dammar och tankar, och larm. Vad du ska tänka på kring täckning, batterier och data.",
+   "inLanguage": "sv-SE",
+   "datePublished": "2026-12-09",
+   "dateModified": "2026-12-09",
+   "mainEntityOfPage": "https://limna.se/iot-lantbruk/",
+   "image": "https://limna.se/img/ax.webp",
+   "about": [
+    "IoT lantbruk",
+    "sakernas internet",
+    "uppkopplade sensorer",
+    "digitalisering lantbruk",
+    "precisionsodling"
+   ],
+   "author": {
+    "@id": "https://limna.se/#organisation"
+   },
+   "publisher": {
+    "@id": "https://limna.se/#organisation"
+   }
+  },
+  {
+   "@type": "Organization",
+   "@id": "https://limna.se/#organisation",
+   "name": "Limna",
+   "url": "https://limna.se/",
+   "logo": "https://limna.se/img/limna-logo.png",
+   "email": "info@limna.se",
+   "sameAs": [
+    "https://www.linkedin.com/company/limnaa"
+   ]
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Limna",
+     "item": "https://limna.se/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Guider",
+     "item": "https://limna.se/guider/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "IoT i lantbruket",
+     "item": "https://limna.se/iot-lantbruk/"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Vad är IoT i lantbruket?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Sensorer och maskiner på gården som själva skickar sina mätvärden över nätet, till exempel väderstationer, markfuktsensorer, nivåmätare i dammar och larm på pumpar."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Påverkar nedstängningen av 2G och 3G lantbruket?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Ja. Larm, väderstationer, bevattningsstyrning och annan uppkopplad utrustning som bara stödjer 2G eller 3G slutar fungera. Utrustning installerad före 2021 är särskilt utsatt."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Var ska man börja med uppkopplade sensorer?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Med ett konkret problem som redan kostar tid eller pengar, till exempel bevattningen eller vattnet i dammen, och med utrustning vars data går att exportera."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<style>
+
+@font-face{font-family:"Albert Sans";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/albert-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Albert Sans";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/albert-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#F2EFE7;--ink:#1D4743;--ink-2:#2D5955;--muted:#5E7774;--line:rgba(29,71,67,.22);--gold:#E3C567;--deep:#163A37;--gut:clamp(16px,4vw,56px);--ease:cubic-bezier(.22,.8,.18,1);--ease-io:cubic-bezier(.7,0,.2,1);--lead:clamp(18px,1.45vw,21px)}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Albert Sans",ui-sans-serif,system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+h1,h2{text-wrap:balance}
+p{text-wrap:pretty}
+img{display:block;max-width:100%}
+a{color:inherit}
+button{font:inherit;color:inherit}
+::selection{background:var(--gold);color:var(--deep)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:2px}
+.ul{text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 100%/100% 1px no-repeat;padding-bottom:2px}
+.ul:hover{animation:redraw .7s var(--ease)}
+@keyframes redraw{0%{background-size:100% 1px;background-position:100% 100%}45%{background-size:0 1px;background-position:100% 100%}46%{background-position:0 100%}100%{background-size:100% 1px;background-position:0 100%}}
+.arrow{display:inline-block;transition:transform .5s var(--ease)}
+a:hover .arrow{transform:translateX(4px)}
+.wrap{width:100%;max-width:calc(1320px + 2*var(--gut));margin:0 auto;padding:0 var(--gut)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:clamp(12px,2vw,28px)}
+
+.top{display:flex;justify-content:space-between;align-items:center;height:72px}
+.mark{display:inline-flex;align-items:center;gap:10px;text-decoration:none;padding:8px 0}
+.mark i{display:block;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.mark .ic{--m:url(../img/limna-ikon.png);width:26px;height:26px;transition:transform .8s var(--ease)}
+.mark .wm{--m:url(../img/limna-ord.png);width:86px;height:19px}
+.mark:hover .ic{transform:rotate(90deg)}
+.top .ul{padding:10px 0 2px}
+
+
+.hero{padding-block:clamp(48px,9vw,128px) clamp(40px,6vw,80px)}
+.crumbs{font-size:15px;color:var(--muted);letter-spacing:.02em}
+.crumbs a{text-decoration:none}
+.crumbs a:hover{text-decoration:underline;text-underline-offset:3px}
+h1{font-size:clamp(52px,9vw,140px);line-height:.94;letter-spacing:-.045em;font-weight:400;margin-top:18px}
+h1 .soft{color:var(--muted)}
+.ln{display:block;overflow:hidden;padding-bottom:.08em;margin-bottom:-.08em}
+.ln>span{display:inline-block;transform:translateY(108%);transition:transform 1.25s var(--ease)}
+.ln:nth-child(2)>span{transition-delay:.09s}
+.go .ln>span{transform:none}
+.hero .lead{font-size:var(--lead);color:var(--ink-2);max-width:31em;margin-top:clamp(28px,4vw,44px)}
+.cover{margin:0 0 clamp(48px,7vw,104px)}
+.cover img{width:100%;height:auto;aspect-ratio:21/8;object-fit:cover}
+.cover figcaption{margin-top:10px;font-size:14px;color:var(--muted)}
+
+.art{padding-bottom:clamp(64px,9vw,128px)}
+.toc{grid-column:1 / 4;align-self:start;position:sticky;top:24px}
+.toc h2{font-size:15px;font-weight:400;color:var(--muted);letter-spacing:.02em;margin-bottom:10px}
+.toc li{border-top:1px solid var(--line)}
+.toc li:last-child{border-bottom:1px solid var(--line)}
+.toc a{display:block;padding:9px 0;text-decoration:none;font-size:15px;line-height:1.35}
+.toc a:hover{text-decoration:underline;text-underline-offset:3px}
+.body{grid-column:5 / 12;font-size:var(--lead);color:var(--ink-2)}
+.body section{scroll-margin-top:24px}
+.body section+section{margin-top:clamp(48px,6vw,80px)}
+.body h2{font-size:clamp(30px,3.4vw,50px);line-height:1.04;letter-spacing:-.03em;font-weight:400;color:var(--ink);max-width:16em;margin-bottom:22px}
+.body h3{font-size:clamp(20px,1.7vw,24px);line-height:1.25;letter-spacing:-.01em;font-weight:500;color:var(--ink);margin:30px 0 8px}
+.body p{max-width:34em}
+.body p+p{margin-top:14px}
+.body ul.dots{margin:16px 0 0;max-width:34em}
+.body ul.dots li{padding:10px 0 10px 22px;border-top:1px solid var(--line);position:relative}
+.body ul.dots li:last-child{border-bottom:1px solid var(--line)}
+.body ul.dots li::before{content:"";position:absolute;left:2px;top:1.15em;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.body ul.dots b{color:var(--ink);font-weight:500}
+.body .ex{margin-top:24px;padding-left:20px;border-left:2px solid var(--gold);max-width:32em}
+.body .ex b{color:var(--ink);font-weight:500}
+.body dl{margin-top:8px;max-width:34em}
+.body dt{color:var(--ink);font-weight:500;margin-top:22px}
+.body dd{margin:6px 0 0}
+.body .note{font-size:15px;color:var(--muted);margin-top:18px}
+
+.more{padding-block:clamp(48px,7vw,96px)}
+.more h2{grid-column:1 / 13;font-size:15px;font-weight:400;color:var(--muted);letter-spacing:.02em;margin-bottom:12px}
+.more ul{grid-column:1 / 13;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(12px,2vw,28px)}
+.more li{border-top:1px solid var(--line)}
+.more a{display:block;padding:18px 0 4px;text-decoration:none}
+.more a b{display:block;font-weight:400;font-size:clamp(24px,2.3vw,32px);line-height:1.1;letter-spacing:-.02em}
+.more a span{display:block;margin-top:8px;color:var(--muted);font-size:15px}
+.more a:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+
+.end{padding-block:clamp(56px,8vw,112px) clamp(72px,10vw,140px)}
+.end h2{grid-column:1 / 8;font-size:clamp(40px,6.2vw,96px);line-height:.95;letter-spacing:-.04em;font-weight:400}
+.end .side{grid-column:8 / 13;align-self:end}
+.end p{color:var(--ink-2);font-size:var(--lead);max-width:24em}
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:0 24px;margin-top:28px;background:var(--ink);color:var(--bg);border-radius:2px;font-size:17px;font-weight:500;text-decoration:none;position:relative;overflow:hidden;isolation:isolate;transition:transform .2s}
+.btn::before{content:"";position:absolute;inset:0;background:var(--deep);transform:translateY(101%);transition:transform .5s var(--ease-io);z-index:-1}
+.btn:hover::before{transform:none}
+.btn:active{transform:scale(.97)}
+.more,.end{background:linear-gradient(var(--line),var(--line)) var(--gut) 0/calc(100% - 2*var(--gut)) 1px no-repeat}
+
+.rise{opacity:0;transform:translateY(18px);transition:opacity .9s var(--ease),transform 1s var(--ease)}
+.rise.go{opacity:1;transform:none}
+
+footer{padding:18px 0 22px;border-top:1px solid var(--line)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 28px;font-size:15px;color:var(--muted)}
+.foot nav{display:flex;flex-wrap:wrap;gap:6px 24px}
+.foot a{padding:10px 0;display:inline-block}
+
+@media (max-width:900px){
+  .toc{display:none}
+  .body{grid-column:1 / 13}
+  .more ul{grid-template-columns:1fr}
+  .end h2,.end .side{grid-column:1 / 13}
+  .end .side{margin-top:28px}
+}
+@media (max-width:560px){
+  .cover img{aspect-ratio:4/3}
+}
+@media (prefers-reduced-motion:reduce){
+  .ln>span,.rise{transition:none!important;transform:none!important;opacity:1!important}
+}
+
+.body dl.faq dt{font-size:clamp(20px,1.7vw,24px);line-height:1.25;letter-spacing:-.01em}
+.body .src{font-size:15px;color:var(--muted);margin-top:22px;max-width:34em}
+.hub{padding-bottom:clamp(64px,9vw,128px)}
+.hub ol{grid-column:1 / 13}
+.hub a{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) auto;gap:8px clamp(12px,2vw,28px);align-items:baseline;padding:22px 0 24px;border-top:1px solid var(--line);text-decoration:none}
+.hub li:last-child a{border-bottom:1px solid var(--line)}
+.hub b{font-weight:400;font-size:clamp(26px,2.6vw,40px);letter-spacing:-.025em;line-height:1.1}
+.hub span.d{color:var(--ink-2)}
+.hub .arrow{font-size:20px}
+.hub a:hover .arrow{transform:translateX(6px)}
+.hub a:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
+.calc{display:grid;gap:0;max-width:34em;margin-top:8px}
+.calc label{display:grid;grid-template-columns:1fr 9em 2.4em;gap:12px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line)}
+.calc input,.calc select{font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--ink);padding:4px 0;width:100%;text-align:right;border-radius:0}
+.calc select{text-align:left}
+.calc input:focus,.calc select:focus{outline:2px solid var(--gold);outline-offset:2px}
+.calc em{font-style:normal;color:var(--muted)}
+.calc-ut{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px;margin-top:36px;max-width:34em}
+.calc-ut p{margin:0;display:grid}
+.calc-ut b{font-weight:400;font-size:clamp(34px,4vw,56px);letter-spacing:-.03em;line-height:1}
+.calc-ut span{color:var(--muted);font-size:15px;margin-top:6px}
+@media (max-width:560px){.calc label{grid-template-columns:1fr 7em 2em}}
+@media (max-width:560px){h1{font-size:clamp(34px,11vw,52px)}}
+@media (max-width:900px){.hub a{grid-template-columns:1fr auto}.hub span.d{grid-column:1 / 2}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="mark" href="../" aria-label="Limna, till startsidan"><i class="ic" aria-hidden="true"></i><i class="wm" aria-hidden="true"></i></a>
+  <a class="ul" href="../guider/">Alla guider</a>
+</header>
+
+<main>
+  <article>
+    <header class="wrap hero" id="hero">
+      <p class="crumbs"><a href="../">Limna</a> / <a href="../guider/">Guider</a> / IoT i lantbruket</p>
+      <h1><span class="ln"><span>IoT i lantbruket,</span></span><span class="ln soft"><span>utan krångel.</span></span></h1>
+      <p class="lead rise">IoT, sakernas internet, är egentligen bara mätare och maskiner som skickar sina värden till mobilen i stället för att någon ska gå dit och läsa av. Här är var det gör nytta på gården och vad du ska kolla innan du köper.</p>
+    </header>
+
+    <figure class="wrap cover rise"><img src="../img/ax.webp" width="1999" height="700" alt="Mogna sädesax i motljus" fetchpriority="high"><figcaption>Det mesta som mäts på en gård har mätts länge. Det nya är att du slipper gå dit.</figcaption></figure>
+
+    <div class="wrap grid art">
+      <nav class="toc" aria-label="Innehåll"><h2>På den här sidan</h2><ol><li><a href="#vad">Vad är IoT i lantbruket?</a></li><li><a href="#exempel">Där det gör mest nytta</a></li><li><a href="#tank">Att tänka på innan du köper</a></li><li><a href="#borja">Börja smått</a></li><li><a href="#limna">Det vi bygger</a></li><li><a href="#fragor">Vanliga frågor</a></li></ol></nav>
+      <div class="body">
+      <section id="vad" aria-labelledby="h-vad"><h2 id="h-vad">Vad är IoT i lantbruket?</h2>
+
+<p>IoT står för Internet of Things, på svenska sakernas internet. På en gård betyder det sensorer och maskiner som själva skickar data, till exempel en väderstation som rapporterar regn, en givare som mäter markfukten eller en larmenhet på en pump.</p>
+<p>Det är inget nytt att mäta. Det nya är att värdena kommer till dig, ofta flera gånger i timmen, och kan samlas på ett ställe.</p></section>
+      <section id="exempel" aria-labelledby="h-exempel"><h2 id="h-exempel">Där det gör mest nytta</h2>
+
+<ul class="dots">
+<li><b>Väder.</b> En egen väderstation visar hur mycket regn som faktiskt föll på dina fält, inte på närmaste mätstation.</li>
+<li><b>Markfukt.</b> <a class="ul" href="../markfuktsensor/">Markfuktsensorer</a> visar när det är dags att bevattna. Det är grunden i <a class="ul" href="../sensorstyrd-bevattning/">sensorstyrd bevattning</a>.</li>
+<li><b>Vatten.</b> Nivån i bevattningsdammen, vattentanken eller brunnen, och vattnets kvalitet. Se <a class="ul" href="../bevattningsdamm/">bevattningsdammen</a>.</li>
+<li><b>Larm.</b> En pump som stannat, tryckfall i ledningen eller hög temperatur i ett lager.</li>
+<li><b>Djur.</b> Halsband och transpondrar för brunst och hälsa, vanligast i mjölkproduktionen.</li>
+</ul>
+<p>Gemensamt för de flesta är att de ersätter en tur ut till fältet, eller besvarar en fråga som annars inte blir besvarad förrän det är för sent.</p></section>
+      <section id="tank" aria-labelledby="h-tank"><h2 id="h-tank">Att tänka på innan du köper</h2>
+
+<ul class="dots">
+<li><b>Täckning.</b> Kontrollera att utrustningen fungerar där den ska sitta, inte bara på gårdsplanen. Mobiltäckningen har luckor i många jordbruksområden.</li>
+<li><b>Gammal utrustning.</b> 2G- och 3G-näten stängs ned. Enligt Linköpings universitet saknar en hel del utrustning installerad före 2021 stöd för de nyare näten, till exempel larm, väderstationer och bevattningsstyrning. Gör en lista över det du har.</li>
+<li><b>Batteri och underhåll.</b> Hur länge räcker batteriet, och vem byter det? En sensor ute på fältet ska inte bli ett nytt jobb.</li>
+<li><b>Data i för många appar.</b> En vanlig klagan är att varje leverantör har sin egen app och att data inte går att flytta mellan dem. Fråga om export och om vem som äger datan.</li>
+<li><b>Vad gör du med siffran?</b> Mycket data samlas in men används aldrig. Börja med frågan du vill ha svar på, inte med sensorn.</li>
+</ul><p class="src">Källor: <a class="ul" href="https://liu.se/nyhet/nedslackningen-av-2g-och-3g-narmar-sig-lantbrukare-uppmanas-agera-nu" rel="noopener">Linköpings universitet, Nedsläckningen av 2G och 3G närmar sig (2025)</a> · <a class="ul" href="https://www.slu.se/globalassets/ew/ew-centrala/om-slu/orter/skara/vastsvenska-gruppen/lantbrukets-digitalisering-oktober-2022-final.pdf" rel="noopener">Västsvenska gruppen för strategisk lantbruksutveckling, Lantbrukets digitalisering (2022)</a>.</p></section>
+      <section id="borja" aria-labelledby="h-borja"><h2 id="h-borja">Börja smått</h2>
+
+<p>Det brukar fungera bäst att börja med ett problem som redan kostar pengar eller tid, till exempel att åka ut och titta på dammen varje dag under bevattningssäsongen, och lösa det först. Sedan kommer nästa.</p>
+<p>IoT behöver inte heller betyda AI. Läs mer i <a class="ul" href="../ai-lantbruk/">AI i lantbruket</a> om varför bra mätdata kommer först.</p></section>
+      <section id="limna" aria-labelledby="h-limna"><h2 id="h-limna">Det vi bygger</h2>
+
+<p>Limna är ett projekt på LTH. Vi bygger en <a class="ul" href="../matboj/">mätboj</a> som ska skicka nivå och vattenkvalitet från bevattningsdammen till en app, där även markfukt och väder ska finnas. Bojen är under utveckling. Du kan <a class="ul" href="../app/">testa demo-appen</a> med en påhittad gård.</p></section>
+      <section id="fragor" aria-labelledby="h-fragor"><h2 id="h-fragor">Vanliga frågor</h2>
+<dl class="faq"><dt>Vad är IoT i lantbruket?</dt><dd>Sensorer och maskiner på gården som själva skickar sina mätvärden över nätet, till exempel väderstationer, markfuktsensorer, nivåmätare i dammar och larm på pumpar.</dd><dt>Påverkar nedstängningen av 2G och 3G lantbruket?</dt><dd>Ja. Larm, väderstationer, bevattningsstyrning och annan uppkopplad utrustning som bara stödjer 2G eller 3G slutar fungera. Utrustning installerad före 2021 är särskilt utsatt.</dd><dt>Var ska man börja med uppkopplade sensorer?</dt><dd>Med ett konkret problem som redan kostar tid eller pengar, till exempel bevattningen eller vattnet i dammen, och med utrustning vars data går att exportera.</dd></dl></section>
+      </div>
+    </div>
+  </article>
+
+  <section class="wrap grid more" aria-labelledby="h-more">
+    <h2 id="h-more">Läs mer</h2>
+    <ul><li><a href="../sensorstyrd-bevattning/"><b>Sensorstyrd bevattning</b><span>Bevattna efter mätvärden från fält och damm, inte efter schema</span></a></li><li><a href="../ai-lantbruk/"><b>AI i lantbruket</b><span>Vad AI faktiskt kan göra på gården, och vad som behövs först</span></a></li><li><a href="../markfuktsensor/"><b>Markfuktsensorer</b><span>Vilka typer som finns, var de ska sitta och hur du läser värdena</span></a></li></ul>
+  </section>
+
+  <section class="wrap grid end" aria-labelledby="h-end">
+    <h2 id="h-end">Vill du testa på din gård?</h2>
+    <div class="side">
+      <p>Vi söker lantbrukare med en bevattningsdamm som vill testa bojen säsongen 2027, och folk som kan vatten, odling och teknik.</p>
+      <a class="btn" href="../#var-med">Var med <span class="arrow" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>Ett projekt på LTH · <a class="ul" href="mailto:info@limna.se">info@limna.se</a></span>
+    <nav aria-label="Sidfot">
+      <a class="ul" href="../">Startsidan</a>
+      <a class="ul" href="../guider/">Guider</a>
+      <a class="ul" href="../app/">Demo-app</a>
+      <a class="ul" href="../dagbok/">Dagboken</a>
+      <a class="ul" href="https://www.linkedin.com/company/limnaa" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="ul" href="../integritet.html">Integritetspolicy</a>
+    </nav>
+    <span>© 2026 Limna</span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() => document.getElementById("hero").classList.add("go"));
+  const els = document.querySelectorAll(".rise");
+  if (reduce || !("IntersectionObserver" in window)) { els.forEach(e => e.classList.add("go")); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("go"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+  els.forEach(e => io.observe(e));
+})();
+</script>
+</body>
+</html>

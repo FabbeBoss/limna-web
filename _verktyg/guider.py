@@ -61,6 +61,7 @@ GUIDER = [
     ("vattenkvalitet-bevattningsvatten", "Bevattningsvattnets kvalitet", "E. coli, riktvärden och provtagning"),
     ("torka-lantbruk", "Torka och vattenbrist", "Så förbereder du bevattningen inför en torr sommar"),
     ("egenkontroll-vattenuttag", "Egenkontroll av vattenuttaget", "Vad du ska mäta och spara när du tar vatten"),
+    ("iot-lantbruk", "IoT i lantbruket", "Uppkopplade sensorer på gården och vad du ska tänka på"),
     ("ai-lantbruk", "AI i lantbruket", "Vad AI faktiskt kan göra på gården, och vad som behövs först"),
 ]
 NAMN = {s: (t, d) for s, t, d in GUIDER}

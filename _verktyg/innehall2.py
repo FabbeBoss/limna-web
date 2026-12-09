@@ -187,6 +187,17 @@ SIDOR2 = [
 <p>I försöket i Skåne blev materialkostnaden ungefär 12&nbsp;000 kronor per hektar och år. Det inkluderar filter, doseringsutrustning, mätutrustning och matarslang utslaget på tre till fem år, och engångsslang för cirka 8&nbsp;500 kronor till 11&nbsp;000 meter. Systemet var dimensionerat för två hektar men användes på en, så kostnaden per hektar kan bli nästan hälften i en större odling. Arbetstid och drift ingår inte.</p>
 <p>Om skördeökningen täcker kostnaden kunde försöket inte svara på. Det beror mycket på gröda, jord och hur dyrt vattnet är för dig.</p>"""
 + src(("Hushållningssällskapet, Droppbevattning i frilandsgrönsaker (2020)", "https://hushallningssallskapet.se/wp-content/uploads/2023/12/droppbevattning-gronsaksodling-slutrapport.pdf"), JV)),
+("bygga", "Att tänka på när du bygger systemet", """
+<p>Hushållningssällskapets guide om droppbevattning i bärodling från 2018 tar upp det mesta som brukar gå fel när systemet planeras:</p>
+<ul class="dots">
+<li><b>Analysera vattnet först.</b> Järn över 0,5 mg per liter räknas som oanvändbart utan rening, och problem kan börja redan vid 0,15 till 0,2 mg. Ta också med pH, konduktivitet och alkalinitet.</li>
+<li><b>Filtrera.</b> Vanligt är 100 till 150 mikrometer. Sandfilter tar järn och alger, med ett silfilter efter. Mät trycket före och efter filtret så ser du när det behöver rensas.</li>
+<li><b>Ta inte vattnet från botten</b> av dammen eller tanken, där slam och järn samlas.</li>
+<li><b>Tryckkompenserad slang i lutning.</b> Lutar fältet mer än cirka 2 procent, eller är raderna långa, ger vanlig slang ojämn bevattning. En meters höjdskillnad motsvarar ungefär 0,1 bar.</li>
+<li><b>Dimensionera generöst.</b> För klena huvudledningar ger stora tryckförluster. Låt pumpen och de viktigaste delarna gå under 70 procent av sin kapacitet.</li>
+<li><b>Spola och vinterförvara.</b> Spola ledningarna vår och höst, och töm dem före frosten.</li>
+</ul>"""
++ src(("Hushållningssällskapet, Droppbevattning i bärodling (2018)", "https://hushallningssallskapet.se/wp-content/uploads/2023/12/droppbevattning-i-barodling-nov-2018-1.pdf"))),
 ("styra", "Styr efter markfukten", """
 <p>Droppbevattning ger små givor ofta, så det är lätt att bevattna för mycket eller för lite utan att märka det. En <a class="ul" href="../markfuktsensor/">markfuktsensor</a> i raden visar om vattnet når rötterna. I försöket i Skåne var målet 10 till 25 kPa på 20 cm djup, men det nåddes inte alltid eftersom bevattningen inte slogs av och på i tid. Det är ett argument för att koppla sensorerna till larm eller automatik.</p>"""),
 ("passar", "När passar droppbevattning?", """
@@ -540,3 +551,53 @@ SIDOR2 += [
 "more": ["droppbevattning", "vattenkvalitet-bevattningsvatten", "bevattning-potatis"],
 },
 ]
+
+SIDOR2 += [{
+"slug": "iot-lantbruk",
+"title": "IoT i lantbruket: uppkopplade sensorer på gården | Limna",
+"desc": "Vad IoT i lantbruket är och vad det används till: väderstationer, markfuktsensorer, nivåmätning i dammar och tankar, och larm. Vad du ska tänka på kring täckning, batterier och data.",
+"og_title": "IoT i lantbruket",
+"og_desc": "Uppkopplade sensorer på gården: vad de gör och vad du ska tänka på.",
+"h1": ("IoT i lantbruket,", "utan krångel."),
+"h1_plain": "IoT i lantbruket: uppkopplade sensorer på gården",
+"crumb": "IoT i lantbruket",
+"lead": "IoT, sakernas internet, är egentligen bara mätare och maskiner som skickar sina värden till mobilen i stället för att någon ska gå dit och läsa av. Här är var det gör nytta på gården och vad du ska kolla innan du köper.",
+"img": "ax", "caption": "Det mesta som mäts på en gård har mätts länge. Det nya är att du slipper gå dit.",
+"published": PUB, "modified": PUB,
+"about": ["IoT lantbruk", "sakernas internet", "uppkopplade sensorer", "digitalisering lantbruk", "precisionsodling"],
+"sections": [
+("vad", "Vad är IoT i lantbruket?", """
+<p>IoT står för Internet of Things, på svenska sakernas internet. På en gård betyder det sensorer och maskiner som själva skickar data, till exempel en väderstation som rapporterar regn, en givare som mäter markfukten eller en larmenhet på en pump.</p>
+<p>Det är inget nytt att mäta. Det nya är att värdena kommer till dig, ofta flera gånger i timmen, och kan samlas på ett ställe.</p>"""),
+("exempel", "Där det gör mest nytta", """
+<ul class="dots">
+<li><b>Väder.</b> En egen väderstation visar hur mycket regn som faktiskt föll på dina fält, inte på närmaste mätstation.</li>
+<li><b>Markfukt.</b> <a class="ul" href="../markfuktsensor/">Markfuktsensorer</a> visar när det är dags att bevattna. Det är grunden i <a class="ul" href="../sensorstyrd-bevattning/">sensorstyrd bevattning</a>.</li>
+<li><b>Vatten.</b> Nivån i bevattningsdammen, vattentanken eller brunnen, och vattnets kvalitet. Se <a class="ul" href="../bevattningsdamm/">bevattningsdammen</a>.</li>
+<li><b>Larm.</b> En pump som stannat, tryckfall i ledningen eller hög temperatur i ett lager.</li>
+<li><b>Djur.</b> Halsband och transpondrar för brunst och hälsa, vanligast i mjölkproduktionen.</li>
+</ul>
+<p>Gemensamt för de flesta är att de ersätter en tur ut till fältet, eller besvarar en fråga som annars inte blir besvarad förrän det är för sent.</p>"""),
+("tank", "Att tänka på innan du köper", """
+<ul class="dots">
+<li><b>Täckning.</b> Kontrollera att utrustningen fungerar där den ska sitta, inte bara på gårdsplanen. Mobiltäckningen har luckor i många jordbruksområden.</li>
+<li><b>Gammal utrustning.</b> 2G- och 3G-näten stängs ned. Enligt Linköpings universitet saknar en hel del utrustning installerad före 2021 stöd för de nyare näten, till exempel larm, väderstationer och bevattningsstyrning. Gör en lista över det du har.</li>
+<li><b>Batteri och underhåll.</b> Hur länge räcker batteriet, och vem byter det? En sensor ute på fältet ska inte bli ett nytt jobb.</li>
+<li><b>Data i för många appar.</b> En vanlig klagan är att varje leverantör har sin egen app och att data inte går att flytta mellan dem. Fråga om export och om vem som äger datan.</li>
+<li><b>Vad gör du med siffran?</b> Mycket data samlas in men används aldrig. Börja med frågan du vill ha svar på, inte med sensorn.</li>
+</ul>"""
++ src(("Linköpings universitet, Nedsläckningen av 2G och 3G närmar sig (2025)", "https://liu.se/nyhet/nedslackningen-av-2g-och-3g-narmar-sig-lantbrukare-uppmanas-agera-nu"),
+      ("Västsvenska gruppen för strategisk lantbruksutveckling, Lantbrukets digitalisering (2022)", "https://www.slu.se/globalassets/ew/ew-centrala/om-slu/orter/skara/vastsvenska-gruppen/lantbrukets-digitalisering-oktober-2022-final.pdf"))),
+("borja", "Börja smått", """
+<p>Det brukar fungera bäst att börja med ett problem som redan kostar pengar eller tid, till exempel att åka ut och titta på dammen varje dag under bevattningssäsongen, och lösa det först. Sedan kommer nästa.</p>
+<p>IoT behöver inte heller betyda AI. Läs mer i <a class="ul" href="../ai-lantbruk/">AI i lantbruket</a> om varför bra mätdata kommer först.</p>"""),
+("limna", "Det vi bygger", """
+<p>Limna är ett projekt på LTH. Vi bygger en <a class="ul" href="../matboj/">mätboj</a> som ska skicka nivå och vattenkvalitet från bevattningsdammen till en app, där även markfukt och väder ska finnas. Bojen är under utveckling. Du kan <a class="ul" href="../app/">testa demo-appen</a> med en påhittad gård.</p>"""),
+],
+"faq": [
+("Vad är IoT i lantbruket?", "Sensorer och maskiner på gården som själva skickar sina mätvärden över nätet, till exempel väderstationer, markfuktsensorer, nivåmätare i dammar och larm på pumpar."),
+("Påverkar nedstängningen av 2G och 3G lantbruket?", "Ja. Larm, väderstationer, bevattningsstyrning och annan uppkopplad utrustning som bara stödjer 2G eller 3G slutar fungera. Utrustning installerad före 2021 är särskilt utsatt."),
+("Var ska man börja med uppkopplade sensorer?", "Med ett konkret problem som redan kostar tid eller pengar, till exempel bevattningen eller vattnet i dammen, och med utrustning vars data går att exportera."),
+],
+"more": ["sensorstyrd-bevattning", "ai-lantbruk", "markfuktsensor"],
+}]
