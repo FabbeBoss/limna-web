@@ -2,3 +2,4 @@
 .taste-skill/
 .playwright-cli/
 node_modules/
+__pycache__/
