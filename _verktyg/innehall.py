@@ -131,7 +131,7 @@ SIDOR = [
 <li><b>1 mm på 1 hektar</b> = 10 kubikmeter</li>
 <li><b>25 mm på 1 hektar</b> = 250 kubikmeter</li>
 </ul>
-<div class="ex"><b>Räkneexempel.</b> Du vill ge 25 mm på 12 hektar potatis. Det är 12 × 250 = 3 000 kubikmeter. Har dammen 20 000 kubikmeter användbart vatten räcker den till ungefär sex sådana givor, om inget regn eller tillrinning kommer emellan.</div>
+<div class="ex"><b>Räkneexempel.</b> Du vill ge 25 mm på 12 hektar <a class="ul" href="../bevattning-potatis/">potatis</a>. Det är 12 × 250 = 3 000 kubikmeter. Har dammen 20 000 kubikmeter användbart vatten räcker den till ungefär sex sådana givor, om inget regn eller tillrinning kommer emellan.</div>
 <p>Därför är nivån i <a class="ul" href="../bevattningsdamm/">bevattningsdammen</a> lika viktig som markfukten. Den säger hur många givor du har kvar att fördela.</p>"""),
 ("giva", "Hur stor ska givan vara?", """
 <p>En giva ska fylla på rotzonen utan att vattnet rinner förbi rötterna. På friland ligger givorna ofta runt 20 till 30 mm. På sandjord blir de mindre, på lerjord kan de vara större.</p>
@@ -182,7 +182,7 @@ SIDOR = [
 <li><b>Anmälan</b> till länsstyrelsen kan räcka för mindre ytvattenuttag. Enligt Länsstyrelsen Skåne gäller det upp till 600 m³ per dygn och 100 000 m³ per år från vattendrag, och upp till 1 000 m³ per dygn och 200 000 m³ per år från andra vattenområden.</li>
 <li><b>Husbehov</b> undantas, men bevattning av grödor räknas inte som husbehov.</li>
 </ul>
-<p>Prata med länsstyrelsen tidigt. Reglerna och tolkningen kan skilja sig mellan län, och de ändras. Den som tar ut vatten ska också följa upp sitt uttag, så kallad egenkontroll, även utan tillstånd.</p>
+<p>Prata med länsstyrelsen tidigt. Reglerna och tolkningen kan skilja sig mellan län, och de ändras. Den som tar ut vatten ska också följa upp sitt uttag, så kallad <a class="ul" href="../egenkontroll-vattenuttag/">egenkontroll</a>, även utan tillstånd.</p>
 <p class="src">Källor: <a class="ul" href="https://www.lansstyrelsen.se/skane/natur-och-landsbygd/mark-och-odling/vattenuttag-for-bevattning.html" rel="noopener">Länsstyrelsen Skåne, Vattenuttag för bevattning</a> och <a class="ul" href="https://www.lansstyrelsen.se/nationellt-innehall/miljo-och-vatten/atgarder-och-verksamheter-i-vatten/vattenverksamhet.html" rel="noopener">Länsstyrelsen, Vattenverksamhet</a>. Kontrollera alltid vad som gäller i ditt län.</p>"""),
 ("stod", "Investeringsstöd", """
 <p>Det finns investeringsstöd för bevattningsdammar via länsstyrelsen. Enligt Länsstyrelsen Gotland (december 2025) är stödet oftast 40 procent av de stödberättigande kostnaderna, med ett tak på 1,6 miljoner kronor, och dammen behöver vara klar och betald före utgången av 2028. Själva dammen och projekteringen kan ge stöd, men inte rör, bevattningsutrustning, avgifter eller eget arbete.</p>

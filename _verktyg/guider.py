@@ -41,6 +41,13 @@ GUIDER = [
     ("bevattningsdamm", "Bevattningsdammen", "Så håller du koll på nivå och vattenkvalitet"),
     ("anlagga-bevattningsdamm", "Anlägga en bevattningsdamm", "Vattenuttag, anmälan, stöd och placering"),
     ("matboj", "Mätbojen", "Vad en mätboj gör och vad den mäter"),
+    ("bevattningsmetoder", "Kanon, ramp eller dropp?", "Så skiljer sig bevattningsmetoderna i vatten, energi och arbete"),
+    ("droppbevattning", "Droppbevattning", "Vad det sparar, vad det kostar och vad som brukar gå fel"),
+    ("bevattning-potatis", "Bevattning av potatis", "Hur mycket, när i säsongen och varför jämn fukt är viktigast"),
+    ("algblomning-bevattningsdamm", "Algblomning i dammen", "Tecken, risker för grödan och hur du förebygger"),
+    ("vattenkvalitet-bevattningsvatten", "Bevattningsvattnets kvalitet", "E. coli, riktvärden och provtagning"),
+    ("torka-lantbruk", "Torka och vattenbrist", "Så förbereder du bevattningen inför en torr sommar"),
+    ("egenkontroll-vattenuttag", "Egenkontroll av vattenuttaget", "Vad du ska mäta och spara när du tar vatten"),
     ("ai-lantbruk", "AI i lantbruket", "Vad AI faktiskt kan göra på gården, och vad som behövs först"),
 ]
 NAMN = {s: (t, d) for s, t, d in GUIDER}
@@ -231,6 +238,8 @@ def hub():
 
 
 from innehall import SIDOR  # noqa: E402
+from innehall2 import SIDOR2  # noqa: E402
+SIDOR = SIDOR + SIDOR2
 
 for s in SIDOR:
     guide(s)
