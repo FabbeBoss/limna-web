@@ -100,7 +100,7 @@ SIDOR = [
 ("Vad kostar en markfuktsensor?", "Från några hundralappar för enkla kapacitiva givare till flera tusen kronor för trådlösa givare med flera djup och abonnemang. Professionella TDR-givare kostar mer."),
 ("Behöver sensorn kalibreras?", "För exakta volymprocent ja, mot jordarten. För att se när marken torkar och när en giva nått ner räcker ofta okalibrerade värden, eftersom det är förändringen som är intressant."),
 ],
-"more": ["sensorstyrd-bevattning", "nar-ska-man-bevattna", "smart-bevattning"],
+"more": ["sensorstyrd-bevattning", "iot-lantbruk", "nar-ska-man-bevattna"],
 },
 # ---------------------------------------------------------------------------
 {
@@ -155,7 +155,7 @@ SIDOR = [
 ("Är det bäst att bevattna på morgonen eller kvällen?", "Båda fungerar bättre än mitt på dagen, eftersom mindre vatten avdunstar och vinden ofta är svagare. Morgon har fördelen att bladen torkar upp under dagen, vilket kan minska risken för svampangrepp."),
 ("Hur vet jag när det är dags att bevattna?", "Säkrast är att mäta markfukten i rotzonen och bevattna innan omkring hälften av det växttillgängliga vattnet är förbrukat. Väderprognosen avgör om det lönar sig att vänta."),
 ],
-"more": ["sensorstyrd-bevattning", "markfuktsensor", "anlagga-bevattningsdamm"],
+"more": ["bevattningskalkylator", "bevattning-potatis", "anlagga-bevattningsdamm"],
 },
 # ---------------------------------------------------------------------------
 {
@@ -207,7 +207,7 @@ SIDOR = [
 ("Finns det bidrag för bevattningsdammar?", "Ja, det finns investeringsstöd via länsstyrelsen, oftast 40 procent av de stödberättigande kostnaderna enligt Länsstyrelsen Gotland. Villkoren ändras, så kontrollera aktuella regler."),
 ("Hur stor ska en bevattningsdamm vara?", "Räkna på hur många hektar som ska bevattnas och hur många millimeter de behöver under en torr säsong. 25 mm på 10 hektar är 2 500 kubikmeter per giva."),
 ],
-"more": ["bevattningsdamm", "nar-ska-man-bevattna", "matboj"],
+"more": ["bevattningsdamm", "egenkontroll-vattenuttag", "torka-lantbruk"],
 },
 # ---------------------------------------------------------------------------
 {
@@ -260,6 +260,6 @@ SIDOR = [
 ("Vad är skillnaden mellan precisionsodling och AI?", "Precisionsodling betyder att anpassa insatserna efter variationer inom fältet. AI är ett av verktygen som kan användas för det, till exempel för att tolka satellitbilder."),
 ("Kan AI hjälpa till med bevattning?", "Ja, främst med prognoser för när marken blir för torr. Men det kräver mätdata från fältet under flera säsonger. Börja med markfuktsensorer och koll på vattenkällan."),
 ],
-"more": ["smart-bevattning", "sensorstyrd-bevattning", "markfuktsensor"],
+"more": ["iot-lantbruk", "sensorstyrd-bevattning", "markfuktsensor"],
 },
 ]

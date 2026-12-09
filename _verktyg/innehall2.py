@@ -146,7 +146,7 @@ SIDOR2 = [
 ("Hur ofta ska man ta vattenprov på bevattningsvatten?", "EU:s vägledning föreslår ungefär månadsvis för källor med hög risk, som dammar och vattendrag, två gånger per år för medelrisk och en gång per år för låg risk. Ta gärna extra prov efter skyfall och vid låg nivå."),
 ("Är dammvatten sämre än brunnsvatten?", "Ofta, ja. I Livsmedelsverkets underlag hittades sjukdomsframkallande bakterier bara i ytvatten, och vatten som lagrats i öppna dammar blev i flera fall sämre."),
 ],
-"more": ["algblomning-bevattningsdamm", "bevattningsdamm", "droppbevattning"],
+"more": ["algblomning-bevattningsdamm", "bevattning-gronsaker", "droppbevattning"],
 },
 # ---------------------------------------------------------------------------
 {
@@ -202,7 +202,7 @@ SIDOR2 = [
 <p>Droppbevattning ger små givor ofta, så det är lätt att bevattna för mycket eller för lite utan att märka det. En <a class="ul" href="../markfuktsensor/">markfuktsensor</a> i raden visar om vattnet når rötterna. I försöket i Skåne var målet 10 till 25 kPa på 20 cm djup, men det nåddes inte alltid eftersom bevattningen inte slogs av och på i tid. Det är ett argument för att koppla sensorerna till larm eller automatik.</p>"""),
 ("passar", "När passar droppbevattning?", """
 <ul class="dots">
-<li>Radodlade grönsaker, frukt och bär med högt värde per hektar.</li>
+<li>Radodlade grönsaker, frukt och bär med högt värde per hektar. Se <a class="ul" href="../bevattning-gronsaker/">bevattning av frilandsgrönsaker</a>.</li>
 <li>Där vattnet är begränsat, till exempel när en <a class="ul" href="../bevattningsdamm/">bevattningsdamm</a> ska räcka till många hektar.</li>
 <li>Där vattenkvaliteten gör att du inte vill få vattnet på grödan. Se guiden om <a class="ul" href="../vattenkvalitet-bevattningsvatten/">bevattningsvattnets kvalitet</a>.</li>
 </ul>
@@ -262,7 +262,7 @@ SIDOR2 = [
 + src(JV, ("SMHI, Bevattningsbehov", "https://www.smhi.se/tema/hantera-vatten-och-klimat/hantera-torka/bevattningsbehov"),
       ("University of Maine Extension, Irrigating Potatoes in Maine", "https://extension.umaine.edu/publications/2439e/"))),
 ("damm", "Räcker vattnet hela säsongen?", """
-<p>Potatis bevattnas oftast från damm, brunn eller vattendrag med kanon. Räkna på det innan säsongen. Tio hektar potatis med 100 mm under en torr sommar är 10&nbsp;000 kubikmeter vatten. Om dammen inte räcker, är det bättre att veta det i juni och prioritera skiftena under knöltillväxten än att få slut i juli.</p>
+<p>Potatis bevattnas oftast från damm, brunn eller vattendrag med kanon. Räkna på det innan säsongen. Tio hektar potatis med 100 mm under en torr sommar är 10&nbsp;000 kubikmeter vatten. Räkna på din egen damm med <a class="ul" href="../bevattningskalkylator/">bevattningskalkylatorn</a>. Om dammen inte räcker, är det bättre att veta det i juni och prioritera skiftena under knöltillväxten än att få slut i juli.</p>
 <p>Limna, ett projekt på LTH, bygger en <a class="ul" href="../matboj/">mätboj</a> som ska visa nivån i dammen och en app som räknar om den till antal givor. Du kan <a class="ul" href="../app/">testa demo-appen</a> redan nu.</p>"""),
 ],
 "faq": [
@@ -270,7 +270,7 @@ SIDOR2 = [
 ("När ska man börja vattna potatis?", "Jordbruksverkets råd är att börja ungefär 7 till 14 dagar efter uppkomst. Viktigast är att undvika torka under knölbildning och knöltillväxt."),
 ("Hjälper bevattning mot skorv?", "Jämn markfukt under knölbildningen minskar risken för vanlig skorv. Torka under just den perioden ökar den."),
 ],
-"more": ["nar-ska-man-bevattna", "markfuktsensor", "bevattningsmetoder"],
+"more": ["nar-ska-man-bevattna", "bevattning-gronsaker", "bevattningskalkylator"],
 },
 # ---------------------------------------------------------------------------
 {
@@ -293,7 +293,7 @@ SIDOR2 = [
 ("fore", "Före säsongen", """
 <ul class="dots">
 <li><b>Ta reda på vad du får ta ut.</b> Har du tillstånd, anmälan eller ingetdera? Vad säger villkoren om låga flöden? Läs mer i <a class="ul" href="../anlagga-bevattningsdamm/">Anlägga en bevattningsdamm</a>.</li>
-<li><b>Räkna på vattnet.</b> Hur mycket finns i dammen eller får tas ur brunnen, och hur många givor räcker det till? Se räkneexemplen i <a class="ul" href="../nar-ska-man-bevattna/">När ska man bevattna?</a></li>
+<li><b>Räkna på vattnet.</b> Hur mycket finns i dammen eller får tas ur brunnen, och hur många givor räcker det till? Använd <a class="ul" href="../bevattningskalkylator/">bevattningskalkylatorn</a> eller räkneexemplen i <a class="ul" href="../nar-ska-man-bevattna/">När ska man bevattna?</a></li>
 <li><b>Bestäm prioriteringen nu.</b> Vilka skiften och grödor får vatten först om det tar slut? Det är lättare att bestämma i lugn och ro i april än en het eftermiddag i juli.</li>
 <li><b>Gå igenom utrustningen.</b> Slitna munstycken och läckande kopplingar slösar vatten när det är som dyrast.</li>
 <li><b>Titta på grödvalet.</b> SMHI:s verktyg för bevattningsbehov visar hur behovet ser ut i ditt område för olika grödor och jordarter, idag och i framtiden.</li>
