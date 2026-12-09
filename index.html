@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Limna / innovationsprojekt inom smartare bevattning</title>
-<meta name="description" content="Limna är en solcellsdriven mätboj för bevattningsdammar. Den ska mäta vattennivå och vattenkvalitet dygnet runt, och appen hjälper lantbrukare med sensorstyrd bevattning utifrån markfukt, väder och vattnet i dammen. Ett projekt på LTH.">
+<meta name="description" content="Limna är en solcellsdriven mätboj som mäter vattennivå och vattenkvalitet i bevattningsdammar, med en app för smartare bevattning. Ett innovationsprojekt på LTH.">
 <link rel="canonical" href="https://limna.se/">
+<link rel="alternate" hreflang="sv" href="https://limna.se/">
+<link rel="alternate" hreflang="x-default" href="https://limna.se/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#F2EFE7">
 <meta property="og:site_name" content="Limna">
@@ -70,7 +72,7 @@
   --bg:#F2EFE7;
   --ink:#1D4743;
   --ink-2:#2D5955;
-  --muted:#5E7774;
+  --muted:#557069;
   --line:rgba(29,71,67,.22);
   --gold:#E3C567;
   --deep:#163A37;
@@ -131,8 +133,8 @@ a:hover .arrow{transform:translateX(4px)}
 .nav-r{justify-self:end;display:flex;gap:28px;align-items:center}
 .mark{display:inline-flex;align-items:center;gap:10px;text-decoration:none;justify-self:center;padding:8px 0}
 .mark i{display:block;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
-.mark .ic{--m:url(img/limna-ikon.png);width:26px;height:26px;transition:transform .8s var(--ease)}
-.mark .wm{--m:url(img/limna-ord.png);width:86px;height:19px}
+.mark .ic{--m:url(img/mask-ikon.png);width:26px;height:26px;transition:transform .8s var(--ease)}
+.mark .wm{--m:url(img/mask-ord.png);width:86px;height:19px}
 .mark:hover .ic{transform:rotate(90deg)}
 .menu-btn{display:none;background:none;border:0;font:inherit;color:inherit;font-size:17px;padding:12px 0 12px 12px;min-height:44px;cursor:pointer}
 .sheet{position:fixed;inset:0;z-index:39;overscroll-behavior:contain;overflow-y:auto;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:96px var(--gut) 40px;visibility:hidden;opacity:0;transition:opacity .4s var(--ease),visibility 0s .4s}
@@ -527,7 +529,7 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
   <section class="sec app" id="appen" aria-labelledby="h-app">
     <div class="wrap grid">
       <div class="phone-col">
-        <a class="phone" href="app/" aria-label="Öppna demo-appen">
+        <a class="phone" href="app/" aria-label="Öppna demon: Limna-appen med en påhittad damm">
           <span class="scr"><iframe src="app/" title="Limna-appen med en påhittad damm" tabindex="-1" loading="lazy" id="appFrame"></iframe></span>
           <span class="open" aria-hidden="true">Öppna demon →</span>
         </a>
