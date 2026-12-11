@@ -17,15 +17,48 @@
 */
 window.DAGBOK = {
 
-  justNu: "Sensorerna har äntligen kommit. Nu kopplar vi, mäter och kopplar om, med Billys som bränsle.",
+  justNu: "Första prototypen lever och mäter. Nu ska den ut ur kaffekoppen och bli en riktig boj.",
 
   agenda: [
-    { nar: "December", vad: "Få sensorerna att mäta något vettigt. Eller något alls, till att börja med." },
+    { nar: "December", vad: "Fortsätta träna vår smarta hjälpreda så att den ger råd man faktiskt vill ha." },
+    { nar: "Vintern",  vad: "Sätta ihop bojen till en självförsörjande enhet som skickar data via molnet till appen." },
     { nar: "Framåt",   vad: "Fortsätta prata med SLU om ett eventuellt samarbete." },
     { nar: "Våren",    vad: "Hitta gårdar som vill testa bojen säsongen 2027." }
   ],
 
   inlagg: [
+
+    {
+      datum: "2026-12-11",
+      etikett: "Bygget",
+      rubrik: "Sensorerna har druckit kaffe hela natten",
+      text: [
+        "Nu har äntligen alla delar vi beställt kommit, och vi har börjat bygga något som faktiskt fungerar. Ett styrkort, två sensorer och en hel del sladdar.",
+        "Första testet: ställ sensorerna i en kanna kaffe över natten och se om datan kommer in. Det gjorde den. Vi lade en lapp bredvid också, för det finns alltid någon som blir sugen på kaffe klockan sju på morgonen.",
+        "Samtidigt jobbar vi allt mer på den digitala sidan. Vi utvecklar och tränar vår smarta hjälpreda, som ska ta in all möjlig data och, tillsammans med markfukten och kunskapsboken vi bygger, ge lantbrukaren råd som håller.",
+        "Nästa steg är att fortsätta på vår egen AI och att börja sätta ihop bojen till en självförsörjande enhet som skickar data via molnet till appen. Pizza ingår i budgeten."
+      ],
+      bilder: [
+        { src: "bilder/teamet-med-prototypen.webp", alt: "Teamet sitter runt ett bord med sladdar, en multimeter, energidrycker och en kanna med sensorer i", text: "Teamet och prototypen. Prototypen är den i kannan." },
+        { src: "bilder/sensorer-i-kaffe.webp", alt: "Två sensorer nedsänkta i en glaskanna med kaffe, kopplade till ett styrkort som lyser rött, och en lapp där det står PLS DONT TOUCH", text: "Rör inte. Drick inte heller." },
+        { src: "bilder/pizza-x-lab.webp", alt: "Sean och Vilmer äter pizza vid ett träbord i X-Lab med en julgran i bakgrunden", text: "Långa kvällar i X-Lab kräver pizza." }
+      ],
+      siffra: ["2", "sensorer, en natt i kaffe"]
+    },
+
+    {
+      datum: "2026-12",
+      etikett: "Nätverksträff",
+      rubrik: "Hos LRF utanför Höör",
+      text: [
+        "Vi har också varit på en nätverksträff med LRF utanför Höör. Där lyftes vattenkrisen som jordbruket står i just nu, och vi fick höra direkt från bönderna hur det faktiskt ser ut ute på gårdarna.",
+        "Det var precis det vi behövde. Vi fick jättemycket bra input och nya kontakter med folk som bryr sig om vattenfrågan. Och så blev det julmat, vilket aldrig skadar."
+      ],
+      bilder: [
+        { src: "bilder/julbord-vilmer.webp", alt: "Vilmer med munnen full vid ett juldukat bord, bredvid en till i teamet", text: "Vilmer har just förstått hur gott julbord är." },
+        { src: "bilder/lrf-hoor-sean.webp", alt: "Sean i mörk jacka mitt i ett samtal på nätverksträffen", text: "Sean i full nätverksläge." }
+      ]
+    },
 
     {
       datum: "2026-11-30",

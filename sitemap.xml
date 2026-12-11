@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://limna.se/</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <image:image><image:loc>https://limna.se/img/gard.webp</image:loc></image:image>
     <image:image><image:loc>https://limna.se/img/sjo.webp</image:loc></image:image>
     <image:image><image:loc>https://limna.se/img/majs.webp</image:loc></image:image>
@@ -105,9 +105,14 @@
   </url>
   <url>
     <loc>https://limna.se/dagbok/</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-11</lastmod>
     <image:image><image:loc>https://limna.se/dagbok/${esc(b.src)}</image:loc></image:image>
     <image:image><image:loc>https://limna.se/dagbok/bilder/filnamn.webp</image:loc></image:image>
+    <image:image><image:loc>https://limna.se/dagbok/bilder/teamet-med-prototypen.webp</image:loc></image:image>
+    <image:image><image:loc>https://limna.se/dagbok/bilder/sensorer-i-kaffe.webp</image:loc></image:image>
+    <image:image><image:loc>https://limna.se/dagbok/bilder/pizza-x-lab.webp</image:loc></image:image>
+    <image:image><image:loc>https://limna.se/dagbok/bilder/julbord-vilmer.webp</image:loc></image:image>
+    <image:image><image:loc>https://limna.se/dagbok/bilder/lrf-hoor-sean.webp</image:loc></image:image>
     <image:image><image:loc>https://limna.se/dagbok/bilder/sensorer-pa-bordet.webp</image:loc></image:image>
     <image:image><image:loc>https://limna.se/dagbok/bilder/sensorer-kopplas.webp</image:loc></image:image>
     <image:image><image:loc>https://limna.se/dagbok/bilder/dafgards-billys.webp</image:loc></image:image>
