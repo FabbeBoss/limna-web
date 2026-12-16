@@ -146,7 +146,7 @@ function blob(cx, cy, rx, ry, seed) {
 // labels and the scale bar work the same as on the drawn map. Tiles are
 // Web Mercator; over a farm the error of a flat projection is far below a metre.
 
-const PHOTO = {
+export const PHOTO = {
   // Prototype source. For production: Lantmäteriet's ortofoto (open data, free API key).
   // A page can point the tiles elsewhere (window.LIMNA_TILES), e.g. a preview that may not load other sites.
   url: (z, x, y) => globalThis.LIMNA_TILES?.(z, x, y)
@@ -155,7 +155,7 @@ const PHOTO = {
   zoom: 17,
 };
 
-function projector(lat0, lon0) {
+export function projector(lat0, lon0) {
   const kx = 111320 * Math.cos((lat0 * Math.PI) / 180);
   const ky = 110574;
   return {
@@ -171,6 +171,31 @@ const latTile = (lat, z) => {
   const r = (lat * Math.PI) / 180;
   return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z);
 };
+
+/**
+ * Photo tiles covering `world` (metres around the projector's origin): a coarse
+ * layer wide enough that panning at the widest view never shows an edge, and a
+ * sharp layer over the area itself. About a hundred tiles for a farm.
+ */
+export function photoTiles(pr, world, margin = 0.6) {
+  const tilesFor = (z, pad) => {
+    const [north, west] = pr.toLatLon([world.x - pad, world.y - pad]);
+    const [south, east] = pr.toLatLon([world.x + world.w + pad, world.y + world.h + pad]);
+    const out = [];
+    for (let ty = latTile(north, z); ty <= latTile(south, z); ty++) {
+      for (let tx = lonTile(west, z); tx <= lonTile(east, z); tx++) {
+        const [x0, y0] = pr.toXY([tileLat(ty, z), tileLon(tx, z)]);
+        const [x1, y1] = pr.toXY([tileLat(ty + 1, z), tileLon(tx + 1, z)]);
+        out.push({ href: PHOTO.url(z, tx, ty), x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+      }
+    }
+    return out;
+  };
+  return [...tilesFor(PHOTO.zoom - 1, Math.max(world.w, world.h) * margin), ...tilesFor(PHOTO.zoom, 0)];
+}
+
+/** The photo tiles as SVG images. Half a unit of overlap hides the seams. */
+export const tileImages = (tiles) => tiles.map((t) => `<image href="${t.href}" x="${n1(t.x - 0.3)}" y="${n1(t.y - 0.3)}" width="${n1(t.w + 0.6)}" height="${n1(t.h + 0.6)}" preserveAspectRatio="none"/>`).join('');
 
 /** Photo geometry, or null when the farm has no location or no field has a boundary. */
 function photoGeometry(s) {
@@ -202,25 +227,7 @@ function photoGeometry(s) {
   const maxY = Math.max(...all.map((q) => q[1])) + 40;
   const world = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 
-  // A coarse layer wide enough that panning at the widest view never shows an edge,
-  // and a sharp layer over the farm itself. About a hundred tiles in all.
-  const tilesFor = (z, margin) => {
-    const [north, west] = pr.toLatLon([world.x - margin, world.y - margin]);
-    const [south, east] = pr.toLatLon([world.x + world.w + margin, world.y + world.h + margin]);
-    const out = [];
-    for (let ty = latTile(north, z); ty <= latTile(south, z); ty++) {
-      for (let tx = lonTile(west, z); tx <= lonTile(east, z); tx++) {
-        const [x0, y0] = pr.toXY([tileLat(ty, z), tileLon(tx, z)]);
-        const [x1, y1] = pr.toXY([tileLat(ty + 1, z), tileLon(tx + 1, z)]);
-        out.push({ href: PHOTO.url(z, tx, ty), x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
-      }
-    }
-    return out;
-  };
-  const tiles = [
-    ...tilesFor(PHOTO.zoom - 1, Math.max(world.w, world.h) * 0.6),
-    ...tilesFor(PHOTO.zoom, 0),
-  ];
+  const tiles = photoTiles(pr, world);
   const missing = s.config.fields.length - withShape.length;
   return { world, parcels, pond: pondAt && { cx: pondAt[0], cy: pondAt[1] }, tiles, missing };
 }
@@ -228,8 +235,7 @@ function photoGeometry(s) {
 function photoLayer(g, s, ui) {
   const byId = new Map(s.fields.map((f) => [f.id, f]));
   const pts = (p) => p.points.map((q) => q.map(n1).join(',')).join(' ');
-  // Half a pixel of overlap hides the seams between tiles.
-  const tiles = g.tiles.map((t) => `<image href="${t.href}" x="${n1(t.x - 0.3)}" y="${n1(t.y - 0.3)}" width="${n1(t.w + 0.6)}" height="${n1(t.h + 0.6)}" preserveAspectRatio="none"/>`).join('');
+  const tiles = tileImages(g.tiles);
   const parcels = g.parcels.map((p) => {
     const f = byId.get(p.id);
     return `<g class="map-field map-field--photo${ui.mapSelected === f.id ? ' is-selected' : ''}" data-map-id="${f.id}" tabindex="0" role="button"
@@ -446,8 +452,10 @@ function mapInfo(s, ui) {
 // --- Pan, zoom and tap -----------------------------------------------------
 
 /**
- * Makes the map in `root` live. `onSelect(id)` is called when a field or the
- * pond is tapped. Safe to call again after a re-render or a resize.
+ * Makes the map in `root` live. `onSelect(id, point)` is called on a tap: `id` is
+ * the tapped field or pond (or null for open ground) and `point` the tap in the
+ * map's metres, for maps where tapping places something. Safe to call again after
+ * a re-render or a resize.
  */
 export function mountMap(root, onSelect) {
   const box = root.querySelector('[data-map]');
@@ -552,7 +560,7 @@ export function mountMap(root, onSelect) {
     pinch = 0;
     if (!wasTap) return;
     const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-map-id]');
-    onSelect(hit && box.contains(hit) ? hit.dataset.mapId : null);
+    onSelect(hit && box.contains(hit) ? hit.dataset.mapId : null, toWorld(ev.clientX, ev.clientY));
   };
   svg.onpointerup = release;
   svg.onpointercancel = release;

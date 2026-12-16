@@ -3,39 +3,48 @@
 
 import { buildSnapshot } from './model.js';
 import { loadState, saveState, freshState } from './store.js';
-import { DEMO_DATE } from './defaults.js';
+import { realToday, toSeason } from './defaults.js';
 import { CROPS } from './crops.js';
+import { chooseSoil } from './soil.js';
+import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
+import { weatherState, refreshWeather, dailySummary } from './weather.js';
+import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks } from './api.js';
+import * as onboard from './onboard.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
 import * as views from './views.js';
 
 let state = loadState();
 
+// What the server was last told, so each change sends only what is new.
+const copy = (x) => JSON.parse(JSON.stringify(x));
+let sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+
 // Choices that only affect what is shown, not the farm's data.
-const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null };
+const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi', liveMetric: 'ph', liveRange: '6' };
 
 const NAV = [
   { route: 'oversikt', label: 'Översikt', icon: 'home' },
   { route: 'damm', label: 'Dammen', icon: 'pond' },
   { route: 'aker', label: 'Åkern', icon: 'field' },
   { route: 'plan', label: 'Bevattning', icon: 'plan' },
+  { route: 'vader', label: 'Väder', icon: 'cloudsun' },
   { route: 'ekonomi', label: 'Ekonomi', icon: 'money' },
   { route: 'larm', label: 'Larm', icon: 'bell', extra: true },
   { route: 'installningar', label: 'Inställningar', icon: 'settings', extra: true },
 ];
 
-/** The demo plays on a fixed summer day, at the real time of day. */
-function demoNow() {
-  const real = new Date();
-  return new Date(+DEMO_DATE.slice(0, 4), +DEMO_DATE.slice(5, 7) - 1, +DEMO_DATE.slice(8, 10),
-    real.getHours(), real.getMinutes()).getTime();
-}
+/** The demo runs on the real date and clock; the simulation makes it play like midsummer. */
+const demoNow = () => Date.now();
+
+// Pages reached from a button, not from the menu.
+const HIDDEN = { 'ny-gard': 'Lägg in din gård' };
 
 function currentRoute() {
   const [route, param] = location.hash.replace(/^#\/?/, '').split('/');
-  return { route: NAV.some((n) => n.route === route) ? route : 'oversikt', param };
+  return { route: NAV.some((n) => n.route === route) || HIDDEN[route] ? route : 'oversikt', param };
 }
 
 function renderShell(snapshot, route) {
@@ -69,7 +78,7 @@ let lastSnapshot = null;
 
 function render({ keepScroll = true } = {}) {
   const { route, param } = currentRoute();
-  const snapshot = buildSnapshot(state.config, state.log, state.demo, DEMO_DATE, demoNow());
+  const snapshot = buildSnapshot(state.config, state.log, state.demo, realToday(), demoNow(), apiState().buoy);
   lastSnapshot = snapshot;
   if (!ui.priceCrop || !snapshot.economy.prices.some((p) => p.cropId === ui.priceCrop)) {
     ui.priceCrop = snapshot.economy.prices[0]?.cropId ?? null;
@@ -84,10 +93,12 @@ function render({ keepScroll = true } = {}) {
   let html;
   if (route === 'damm') html = views.pond(snapshot, ui);
   else if (route === 'aker') html = param ? views.fieldDetail(snapshot, param) : views.fields(snapshot, ui);
-  else if (route === 'plan') html = views.plan(snapshot);
+  else if (route === 'plan') html = views.plan(snapshot, ui);
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);
+  else if (route === 'vader') html = weatherView(snapshot);
   else if (route === 'larm') html = views.alarms(snapshot);
-  else if (route === 'installningar') html = views.settings(snapshot, state.demo);
+  else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState());
+  else if (route === 'ny-gard') html = onboard.view();
   else html = views.overview(snapshot);
   view.innerHTML = html;
   view.dataset.route = route;
@@ -97,10 +108,10 @@ function render({ keepScroll = true } = {}) {
     if (openDetails.includes(el.textContent)) el.parentElement.open = true;
   });
   mountCharts(view);
-  mountMap(view, selectOnMap);
+  mountMap(view, route === 'ny-gard' ? onboard.onMapTap : selectOnMap);
   if (keepScroll) window.scrollTo(0, scroll);
   else window.scrollTo(0, 0);
-  document.title = `${NAV.find((n) => n.route === route).label} · Limnas demo-app`;
+  document.title = `${NAV.find((n) => n.route === route)?.label ?? HIDDEN[route]} · Limnas demo-app`;
 }
 
 /** Tapping a field or the pond on the map shows it underneath. Tapping it again, or the ground, clears it. */
@@ -109,8 +120,27 @@ function selectOnMap(id) {
   render();
 }
 
+// --- Weather ---------------------------------------------------------------
+// The real forecast uses the real clock; the rest of the demo plays on a summer day.
+
+const onWeather = () => {
+  if (currentRoute().route === 'vader') requestAnimationFrame(() => render());
+};
+
+function weatherView(snapshot) {
+  const loc = state.config.farm.location;
+  refreshWeather(loc, onWeather);
+  const wx = weatherState(loc);
+  const now = Date.now();
+  const days = wx.forecast ? dailySummary(wx.forecast, now, loc.lat) : [];
+  return views.weather(snapshot, ui, wx, now, days);
+}
+
 function commit() {
   saveState(state);
+  const config = JSON.stringify(state.config);
+  pushChanges(state.config, sent.log, state.log, config !== sent.config);
+  sent = { log: copy(state.log), config };
   render();
 }
 
@@ -132,11 +162,15 @@ function onSettingChange(input) {
     if (!Number.isFinite(value) || value < 0 || (value === 0 && !mayBeZero)) return render();
   } else if (input.type === 'date') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return render();
+    // The form shows real dates; the farm keeps them in the demo season's frame.
+    if (/sowDate$/.test(path)) value = toSeason(value, realToday());
   } else {
     value = value.trim();
     if (!value && /name$/.test(path)) return render();
   }
-  setPath(state.config, path, value);
+  const soilPick = path.match(/^fields\.(\d+)\.soil$/);
+  if (soilPick) state.config.fields[+soilPick[1]].soil = chooseSoil(state.config.fields[+soilPick[1]].soil, value);
+  else setPath(state.config, path, value);
 
   // Keep the pond geometry possible, and give a new crop its usual yield.
   const pond = state.config.pond;
@@ -147,22 +181,95 @@ function onSettingChange(input) {
   commit();
 }
 
+// --- Logging irrigation by hand -------------------------------------------
+
+// The open form is a draft in ui, so the minute-by-minute re-render keeps what has been filled in.
+function onLogInput(input) {
+  const draft = ui.log;
+  if (!draft) return;
+  const key = input.dataset.log;
+  if (key === 'field') {
+    draft.fields = draft.fields.filter((id) => id !== input.value);
+    if (input.checked) draft.fields.push(input.value);
+  } else {
+    draft[key] = input.value;
+  }
+  draft.error = '';
+}
+
+function saveLog() {
+  const draft = ui.log;
+  const mm = Number(String(draft.mm).replace(',', '.'));
+  const fields = state.config.fields.filter((f) => draft.fields.includes(f.id));
+  let error = '';
+  if (!fields.length) error = 'Välj minst ett fält.';
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) error = 'Ange ett datum.';
+  else if (draft.date > realToday()) error = 'Datumet kan inte ligga i framtiden.';
+  else if (!Number.isFinite(mm) || mm <= 0) error = 'Ange hur många millimeter du vattnade.';
+  else if (mm > 100) error = 'Mer än 100 mm på en gång verkar för mycket. Kontrollera siffran.';
+  if (error) {
+    draft.error = error;
+    return render();
+  }
+  const ts = demoNow();
+  for (const f of fields) {
+    state.log.push({
+      id: `manual-${f.id}#${ts}`, key: `manual-${f.id}-${draft.date}`, fieldId: f.id, date: draft.date,
+      mm, volumeM3: mm * f.areaHa * M3_PER_MM_HA, ts, source: 'manual',
+    });
+  }
+  ui.log = null;
+  commit();
+}
+
+document.addEventListener('submit', (ev) => {
+  if (ev.target.dataset.form === 'ob-search') {
+    ev.preventDefault();
+    onboard.onSubmit();
+    return;
+  }
+  if (ev.target.dataset.form !== 'log') return;
+  ev.preventDefault();
+  saveLog();
+});
+
+document.addEventListener('input', (ev) => {
+  if (ev.target.dataset.log) onLogInput(ev.target);
+  if (ev.target.dataset.ob) onboard.onInput(ev.target);
+});
+
 // --- Events ----------------------------------------------------------------
 
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
   if (!el) return;
   const action = el.dataset.action;
+  if (action.startsWith('ob-')) {
+    onboard.onAction(el);
+    return;
+  }
 
-  if (action === 'ui') {
+  if (action === 'log-open') {
+    // Start with the fields the plan wanted tonight ticked, if any.
+    const tonight = lastSnapshot?.plan.tonight.passes.map((p) => p.fieldId) ?? [];
+    ui.log = { fields: [...new Set(tonight)], date: realToday(), mm: '', error: '' };
+    render();
+    document.querySelector('.logform')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else if (action === 'log-cancel') {
+    ui.log = null;
+    render();
+  } else if (action === 'ui') {
     ui[el.dataset.key] = el.dataset.value;
+    render();
+  } else if (action === 'weather-retry') {
+    refreshWeather(state.config.farm.location, onWeather, { force: true });
     render();
   } else if (action === 'done') {
     state.log.push({
       id: `${el.dataset.key}#${Date.now()}`,
       key: el.dataset.key,
       fieldId: el.dataset.field,
-      date: DEMO_DATE,
+      date: realToday(),
       mm: Number(el.dataset.mm),
       volumeM3: Number(el.dataset.m3),
       ts: demoNow(),
@@ -172,13 +279,13 @@ document.addEventListener('click', (ev) => {
     // The home screen's one button ticks off every pass planned for tonight.
     for (const p of lastSnapshot?.plan.tonight.passes ?? []) {
       state.log.push({
-        id: `${p.key}#${Date.now()}`, key: p.key, fieldId: p.fieldId, date: DEMO_DATE,
+        id: `${p.key}#${Date.now()}`, key: p.key, fieldId: p.fieldId, date: realToday(),
         mm: p.mm, volumeM3: p.volumeM3, ts: demoNow(),
       });
     }
     commit();
   } else if (action === 'undo-today') {
-    state.log = state.log.filter((e) => e.date !== DEMO_DATE);
+    state.log = state.log.filter((e) => e.date !== realToday());
     commit();
   } else if (action === 'undo') {
     state.log = state.log.filter((e) => e.id !== el.dataset.id);
@@ -198,8 +305,8 @@ document.addEventListener('click', (ev) => {
       name: `Fält ${state.config.fields.length + 1}`,
       areaHa: 2,
       crop: 'potatis',
-      sowDate: '2026-05-01',
-      soil: 'lattlera',
+      sowDate: '2026-05-01', // in the demo season's frame, like DEFAULT_CONFIG
+      soil: { class: 'lattlera', source: 'default' },
       yieldTHa: CROPS.potatis.yieldTHa,
       sensorId: '',
     });
@@ -216,7 +323,20 @@ document.addEventListener('click', (ev) => {
 
 document.addEventListener('change', (ev) => {
   const el = ev.target;
-  if (el.dataset.path) onSettingChange(el);
+  if ('apiUrl' in el.dataset) {
+    setApiUrl(el.value, onApi);
+    connect();
+    return;
+  }
+  if ('apiKey' in el.dataset) {
+    setApiKey(el.value);
+    connect();
+    return;
+  }
+  if (el.dataset.log) {
+    onLogInput(el);
+    if (el.dataset.log !== 'date') render(); // the volume line follows the fields and the dose
+  } else if (el.dataset.path) onSettingChange(el);
   else if (el.dataset.demo) {
     state.demo[el.dataset.demo] = el.checked;
     commit();
@@ -230,19 +350,73 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     mountCharts(document.getElementById('view'));
-    mountMap(document.getElementById('view'), selectOnMap);
+    mountMap(document.getElementById('view'), currentRoute().route === 'ny-gard' ? onboard.onMapTap : selectOnMap);
   }, 150);
 });
 
-// New readings arrive every quarter of an hour. Leave the page alone while someone is typing.
+// Redraw every minute: the clock moves, and the demo's readings follow it.
+// Leave the page alone while someone is typing.
 setInterval(() => {
   const active = document.activeElement;
   if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
   render();
 }, 60000);
 
+onboard.setupOnboard({ render: () => render(), state: () => state, save: commit, fetchBlocks });
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+// --- The server --------------------------------------------------------------
+// Optional: without an answer the app runs on the simulator and the browser alone.
+
+let wasOnline = false;
+let syncing = false;
+let synced = false;
+
+function onApi() {
+  // The server came back after being away: bring the log up to date without a reload.
+  const online = apiState().status === 'online';
+  if (!online) synced = false;          // anything done from now on must be sent when it returns
+  if (online && !wasOnline && !synced) syncNow();
+  wasOnline = online;
+
+  const active = document.activeElement;
+  if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
+  render();
+}
+
+async function syncNow() {
+  if (syncing) return;
+  syncing = true;
+  try {
+    const before = new Set(state.log.map((e) => e.id));
+    const merged = await syncLog(state.config, state.log);
+    if (merged) {
+      // Add only what came from the server. Anything logged or undone here while the
+      // sync was under way is already in state.log and must not be overwritten.
+      const fromServer = merged.filter((e) => !before.has(e.id));
+      const here = new Set(state.log.map((e) => e.id));
+      state.log = [...state.log, ...fromServer.filter((e) => !here.has(e.id))];
+      saveState(state);
+      sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+      synced = true;
+    }
+  } finally {
+    syncing = false;
+  }
+}
+
+async function connect() {
+  synced = false;
+  startBuoy(state.config.pond.buoyId, onApi);
+  await syncNow();
+  onApi();
+}
+
 render({ keepScroll: false });
+connect();
+
+// Fetch the forecast in the background, so it is there when the weather page is opened.
+refreshWeather(state.config.farm.location, onWeather);

@@ -48,3 +48,21 @@ export const SOILS = {
   styvlera: { name: 'Styv lera', fc: 0.42, wp: 0.27 },
   mull: { name: 'Mulljord', fc: 0.45, wp: 0.20 },
 };
+
+/**
+ * Swedish texture class of arable topsoil from its make-up, in percent.
+ * Classes not in SOILS yet fall back to the nearest one: very heavy clay (> 60 %)
+ * counts as styv lera, and clayey sand or silt (5–15 % clay) as mo.
+ * Returns null when there is not enough to go on.
+ */
+export function classFromTexture({ clayPct, sandPct, organicPct } = {}) {
+  const has = (x) => typeof x === 'number' && Number.isFinite(x);
+  if (has(organicPct) && organicPct > 20) return 'mull';
+  if (!has(clayPct)) return null;
+  if (clayPct >= 40) return 'styvlera';
+  if (clayPct >= 25) return 'mellanlera';
+  if (clayPct >= 15) return 'lattlera';
+  if (clayPct >= 5) return 'mo';
+  // Under 5 % clay: sand when sand dominates, else mo. Without the sand share, sand.
+  return !has(sandPct) || sandPct >= 50 ? 'sand' : 'mo';
+}

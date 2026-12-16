@@ -6,6 +6,10 @@ import { SCENARIOS } from './defaults.js';
 import { icon, weatherIcon } from './icons.js';
 import { chartSlot } from './charts.js';
 import { farmMap } from './map.js';
+import { soilText } from './soil.js';
+import { symbolText, symbolIcon, localParts } from './weather.js';
+import { RAIN_HOLD_MM, EFFECTIVE_RAIN_MIN_MM } from './calc.js';
+import { HARD_WIND_MS } from './model.js';
 import {
   DAY_MS, localMidnight, fmt0, fmt1, fmt2, fmtKr, fmtM3, fmtHours, weekdayShort,
   dateShort, dateLong, relNight, clock, ago, weekday, listAnd, escapeHtml as esc,
@@ -78,8 +82,10 @@ export function overview(s) {
   const shown = s.alarms.filter((a) => !planned.has(a.id));
   const alarms = shown.length ? `<ul class="alarms">${shown.map(alarmRow).join('')}</ul>` : '';
 
-  const doses = passes.length ? `<ul class="today__doses">${passes.map((t) => `<li><a href="#/aker/${t.fieldId}">
-      <b>${esc(t.fieldName)}</b><span>${fmt0(t.mm)} mm</span>${icon('chevron', 'icon--end')}</a></li>`).join('')}</ul>` : '';
+  // Tonight as a timeline: when each field starts, and when the pump is done.
+  const doses = passes.length ? `<ol class="today__doses">${passes.map((t) => `<li><a href="#/aker/${t.fieldId}">
+      <time>${esc(t.start)}</time><b>${esc(t.fieldName)}</b><span>${fmt0(t.mm)} mm</span>${icon('chevron', 'icon--end')}</a></li>`).join('')}
+      <li class="today__end"><time>${esc(passes[passes.length - 1].end)}</time><span>Klart, pumpen av</span></li></ol>` : '';
 
   const when = passes.length
     ? `<p class="today__when">Starta pumpen ca <b>${passes[0].start}</b>. Klart ca <b>${passes[passes.length - 1].end}</b>.</p>`
@@ -92,9 +98,12 @@ export function overview(s) {
   const action = passes.length
     ? `<button type="button" class="btn btn--primary btn--wide" data-action="done-tonight">${icon('check')}Klart, jag har vattnat</button>`
     : '';
+  // The end of the evening's job gets its own moment: what was done, and where that leaves the pond.
   const done = doneToday.length
-    ? `<p class="today__done">${icon('check')}<span>Avbockat: ${esc(listAnd(doneToday.map((d) => `${d.fieldName} ${fmt0(d.mm)} mm`)))}.
-        <button type="button" class="linkbtn" data-action="undo-today">Ångra</button></span></p>`
+    ? `<div class="today__done" role="status"><span class="today__check">${icon('check')}</span>
+        <div><b>${passes.length ? 'Avbockat' : 'Klart för i natt'}</b>
+        <span>${esc(listAnd(doneToday.map((d) => `${d.fieldName} ${fmt0(d.mm)} mm`)))}. Dammen ${esc(pondGlance(p).toLowerCase())}.</span>
+        <button type="button" class="linkbtn" data-action="undo-today">Ångra</button></div></div>`
     : '';
 
   const why = passes.length ? `<details class="behind"><summary>Varför?</summary>
@@ -115,7 +124,7 @@ export function overview(s) {
   const glance = `<ul class="glance">
     ${glanceRow('#/damm', p.status, 'Dammen', pondGlance(p))}
     ${glanceRow('#/aker', worst(s.fields.map((f) => f.status)), 'Fälten', fieldsGlance(s.fields))}
-    ${glanceRow(null, 'ok', 'Väder', weatherGlance(s.weather.forecast))}
+    ${glanceRow('#/vader', 'ok', 'Väder', weatherGlance(s.weather.forecast))}
   </ul>`;
 
   return `<div class="home">${alarms}${answer}${glance}</div>`;
@@ -202,7 +211,13 @@ function timeTicks(points, range) {
   const t0 = points[0].x;
   const t1 = points[points.length - 1].x;
   const ticks = [];
-  if (range === 'day') {
+  if (range === 'hours') {
+    const start = new Date(t0);
+    start.setMinutes(0, 0, 0);
+    for (let t = start.getTime() + 3600000; t <= t1; t += 3600000) {
+      ticks.push({ x: t, label: `${String(new Date(t).getHours()).padStart(2, '0')}:00` });
+    }
+  } else if (range === 'day') {
     const start = new Date(t0);
     start.setMinutes(0, 0, 0);
     for (let t = start.getTime(); t <= t1; t += 3600000) {
@@ -262,6 +277,44 @@ function pondChart(s, ui) {
   });
 }
 
+const LIVE_METRICS = {
+  ph: { label: 'pH', unit: '', digits: 2, fmt: fmt2 },
+  turb: { label: 'Grumlighet', unit: 'NTU', digits: 1, fmt: fmt1 },
+  orp: { label: 'Redox', unit: 'mV', digits: 0, fmt: fmt0 },
+  temp: { label: 'Temperatur', short: 'Temp.', unit: '°C', digits: 1, fmt: fmt1 },
+};
+
+/** One of the buoy's values over the last hours. Redrawn every minute. */
+function liveChartCard(live, ui) {
+  const m = LIVE_METRICS[ui.liveMetric];
+  const hours = Number(ui.liveRange);
+  const from = Date.now() - hours * 3600000;
+  const points = live.history
+    .filter((r) => r.t >= from && Number.isFinite(r[ui.liveMetric]))
+    .map((r) => ({ x: r.t, y: r[ui.liveMetric] }));
+  const last = live.reading[ui.liveMetric];
+  const lastText = Number.isFinite(last) ? `${m.fmt(last)} ${m.unit}`.trim() : 'saknas';
+  const chart = points.length
+    ? chartSlot('live', {
+      height: 220,
+      unit: m.unit,
+      digits: m.digits,
+      label: `${m.label} i dammen de senaste ${hours} timmarna, uppmätt av bojen. Senaste värde ${lastText}.`,
+      series: [{ name: m.label, color: TEAL, points }],
+      xTicks: timeTicks(points, hours > 6 ? 'day' : 'hours'),
+      xLabel: (x) => clock(x),
+    })
+    : `<p class="muted">Bojen har inte mätt ${m.label === 'pH' ? 'pH' : m.label.toLowerCase()} de senaste ${hours} timmarna.</p>`;
+  return `<section class="card card--span">
+      <header class="card__head card__head--wrap"><h2>Bojens mätningar</h2>
+        ${seg('liveRange', ui.liveRange, [['6', '6 timmar'], ['24', '24 timmar']])}</header>
+      ${seg('liveMetric', ui.liveMetric, Object.entries(LIVE_METRICS).map(([k, v]) => [k, v.short || v.label]))}
+      <p class="livetag"><i aria-hidden="true"></i>Från bojen${live.old ? '' : ' · uppdateras varje minut'}</p>
+      ${chart}
+      <p class="hint">Medel per 5 minuter. Senaste mätning ${clock(Date.parse(live.reading.t))}: ${lastText}.</p>
+    </section>`;
+}
+
 function balanceBlock(b) {
   const rows = [
     ['Bevattning och annat uttag', -b.usedM3],
@@ -304,15 +357,21 @@ export function pond(s, ui) {
       <header class="card__head"><h2>Nyckeltal</h2><span class="muted">${clock(p.latest.t)}, ${ago(p.latest.ageMin)}</span></header>
       <div class="tiles">${p.metrics.map((m) => m.pending
         ? `<div class="tile tile--pending"><span class="tile__label">${m.label}</span><b class="tile__value">–</b><span class="tile__normal">Givaren kommer senare</span></div>`
-        : `<div class="tile tile--${m.status}">
+        : `<div class="tile tile--${m.status}${m.live ? ' tile--live' : ''}">
             <span class="tile__label">${m.label}${m.status === 'warn' || m.status === 'bad' ? icon(m.status) : ''}</span>
             <b class="tile__value">${m.value} <small>${m.unit}</small></b>
             <span class="tile__normal">${m.normal}</span>
+            ${m.live ? '<span class="tile__live">Från bojen</span>' : ''}
           </div>`).join('')}</div>
+      ${p.live
+        ? `<p class="hint">pH, grumlighet, redox och temperatur mäts av bojen${p.live.old ? `, senast ${clock(Date.parse(p.live.reading.t))}` : ''}. Nivå, volym och syre är simulerade tills bojen har givare för dem.</p>`
+        : ''}
     </section>
 
+    ${p.live ? liveChartCard(p.live, ui) : ''}
+
     <section class="card card--span">
-      <header class="card__head card__head--wrap"><h2>Mätvärden över tid</h2>
+      <header class="card__head card__head--wrap"><h2>${p.live ? 'Simulerade värden över tid' : 'Mätvärden över tid'}</h2>
         ${seg('pondRange', ui.pondRange, [['day', 'Dygn'], ['week', 'Vecka'], ['season', 'Säsong']])}</header>
       ${seg('pondMetric', ui.pondMetric, Object.entries(POND_METRICS).map(([k, m]) => [k, m.label]))}
       ${pondChart(s, ui)}
@@ -329,10 +388,17 @@ export function pond(s, ui) {
       <header class="card__head"><h2>Vattenkvalitet</h2></header>
       <ul class="notes">${p.quality.map((q) => `<li class="note note--${q.status}">${icon(q.status)}<div><b>${esc(q.title)}</b><span>${esc(q.text)}</span></div></li>`).join('')}</ul>
       <header class="card__head card__head--sub"><h2>Bojen</h2></header>
-      ${facts([
+      ${facts(p.live ? [
+        ['Boj', esc(p.buoyId)],
+        ['Senaste mätning', `${clock(Date.parse(p.live.reading.t))}, ${ago(p.live.ageMin)}`],
+        ...(Number.isFinite(p.live.reading.batt) ? [['Batteri', `${fmt1(p.live.reading.batt)} V`]] : []),
+        ...(Number.isFinite(p.live.reading.temp_d) ? [['Termometrarna skiljer', `${fmt1(p.live.reading.temp_d)} °C`]] : []),
+        ['Data', 'Från bojen, via servern'],
+      ] : [
         ['Boj', esc(p.buoyId)],
         ['Senaste mätning', `${clock(p.latest.t)}, ${ago(p.latest.ageMin)}`],
         ['Batteri', `${fmt0(p.latest.batt)} %`],
+        ['Data', 'Simulerad'],
       ])}
     </section>
   </div>`;
@@ -346,14 +412,16 @@ export function fields(s, ui) {
   <div class="pagehead pagehead--sub"><h2>Fält för fält</h2></div>
   <div class="grid grid--two">${s.fields.map((f) => `<a class="card card--link fieldcard" href="#/aker/${f.id}">
     <header class="card__head"><h2>${esc(f.name)}</h2>${pill(f.status, f.statusText)}</header>
-    <p class="muted">${esc(f.cropName)}, ${f.stage.name.toLowerCase()} · ${fmt1(f.areaHa)} ha · ${esc(f.soilName.toLowerCase())}</p>
+    <p class="muted">${esc(f.cropName)}, ${f.stage.name.toLowerCase()} · ${fmt1(f.areaHa)} ha · ${esc(f.soilText.toLowerCase())}</p>
     <p class="big">${pct1(f.theta)} <small>% markfukt</small></p>
     ${moistureBar(f)}
     <div class="mbar__legend"><span>Vissnar ${pct1(f.thetaWp)} %</span><span>Torrgräns ${pct1(f.thetaDry)} %</span><span>Full ${pct1(f.thetaFc)} %</span></div>
     <p class="card__line"><b>${daysOkText(f)}</b> utan regn eller bevattning.</p>
     <p class="advice advice--${f.advice.kind}">${esc(f.advice.title)} ${icon('chevron', 'icon--end')}</p>
   </a>`).join('')}</div>
-  ${s.fields.length ? '' : '<p class="muted">Inga fält är inlagda. Lägg till fält under Inställningar.</p>'}`;
+  ${s.fields.length ? '' : '<p class="muted">Inga fält är inlagda.</p>'}
+  ${s.config.farm.areaHa == null || !s.fields.length ? `<a class="card card--link ob-invite" href="#/ny-gard">
+    <span><b>Visa din egen gård</b><span class="muted">Välj dina fält på satellitkartan och ange gröda och jord. Tar några minuter.</span></span>${icon('chevron', 'icon--end')}</a>` : ''}`;
 }
 
 function fieldChart(f, s) {
@@ -383,7 +451,7 @@ function fieldChart(f, s) {
 }
 
 /** The numbers behind a field's advice, so every figure can be traced. */
-function numbersBehind(f, s) {
+function numbersBehind(f, s, why = '') {
   const { pump } = s.config;
   const rain7 = s.weather.forecast.reduce((a, w) => a + w.rain, 0);
   const pass = f.advice.pass;
@@ -408,7 +476,8 @@ function numbersBehind(f, s) {
     );
   }
   if (f.valuePerM3 > 0) rows.push(['Räddat värde per m³ vatten', `${fmt1(f.valuePerM3)} kr`]);
-  return `<details class="behind"><summary>Siffrorna bakom rådet</summary>${facts(rows)}
+  return `<details class="behind"><summary>Siffrorna bakom rådet</summary>
+    ${why ? `<p class="why"><b>Varför?</b> ${esc(why)}</p>` : ''}${facts(rows)}
     <p class="hint">Regeln: vattna när underskottet väntas passera det lättillgängliga vattnet inom två dygn, om inte mer än 10 mm regn väntas. Givan fyller jorden till fältkapacitet, högst ${fmt0(pump.maxDoseMm)} mm åt gången.</p>
   </details>`;
 }
@@ -430,7 +499,7 @@ export function fieldDetail(s, id) {
   <div class="grid grid--two">
     <section class="card card--span">
       <header class="card__head"><h1>${esc(f.name)}</h1>${pill(f.status, f.statusText)}</header>
-      <p class="muted">${esc(f.cropName)} · ${fmt1(f.areaHa)} ha · ${esc(f.soilName.toLowerCase())}</p>
+      <p class="muted">${esc(f.cropName)} · ${fmt1(f.areaHa)} ha · ${esc(f.soilText.toLowerCase())}</p>
       <p class="big">${pct1(f.theta)} <small>% markfukt</small></p>
       ${moistureBar(f)}
       <div class="mbar__legend"><span>Vissnar ${pct1(f.thetaWp)} %</span><span>Torrgräns ${pct1(f.thetaDry)} %</span><span>Full ${pct1(f.thetaFc)} %</span></div>
@@ -450,7 +519,7 @@ export function fieldDetail(s, id) {
         ['Gröda', esc(f.cropName)],
         ['Utvecklingsstadium', `${f.stage.name}, dag ${fmt0(f.stage.day)} av ${fmt0(f.stage.seasonDays)}`],
         ['Sådd', dateShort(f.sowDate)],
-        ['Jordart', esc(f.soilName)],
+        ['Jordart', `${esc(f.soilText)}${f.soilOther ? `<br><span class="muted">Annan källa: ${esc(f.soilOther.text)}</span>` : ''}`],
         ['Areal', `${fmt1(f.areaHa)} ha`],
       ])}
     </section>
@@ -471,22 +540,42 @@ export function fieldDetail(s, id) {
 
 const KIND_ORDER = { tonight: 0, short: 1, hold: 2, planned: 3, none: 4 };
 
-function weekGrid(s) {
-  const nights = s.plan.nights;
-  return `<div class="weekwrap"><table class="week">
-    <thead><tr><th scope="col">Natt</th>${nights.map((n) => `<th scope="col">${weekdayShort(n.date)}</th>`).join('')}</tr></thead>
+const OUTLOOK_RANGES = { week: 7, month: 30 };
+
+function outlookGrid(s, range = 'week') {
+  const n = OUTLOOK_RANGES[range] ?? 7;
+  const days = (s.fields[0]?.outlook ?? []).slice(0, n);
+  const est = (d, i) => (d.estimated ? ` class="is-est${!days[i - 1]?.estimated ? ' is-est-first' : ''}"` : '');
+  // Today first, then weekday and date. The month is shown on the first day and where a new month starts.
+  const head = (d, i) => {
+    const day = +d.date.slice(8, 10);
+    const date = i === 0 || day === 1 ? dateShort(d.date) : day;
+    return `<th scope="col"${est(d, i)}>${i === 0 ? 'i dag' : weekdayShort(d.date)}<span>${date}</span></th>`;
+  };
+  const hint = range === 'month'
+    ? 'De första sju dygnen bygger på väderprognosen. Därefter är det en uppskattning utan regn och utan ny bevattning, så ju längre fram desto osäkrare.'
+    : 'Alla sju dygnen bygger på väderprognosen.';
+  return `<div class="weekwrap"><table class="week week--long week--${range}">
+    <thead><tr><th scope="col">Dag</th>${days.map(head).join('')}</tr></thead>
     <tbody>
-      <tr class="week__wx"><th scope="row">Regn, mm</th>${s.weather.forecast.map((w) => `<td>${w.rain >= 0.5 ? fmt0(w.rain) : '–'}</td>`).join('')}</tr>
-      ${s.fields.map((f) => `<tr><th scope="row">${esc(f.name)}</th>${nights.map((n) => {
-        const p = n.passes.find((x) => x.fieldId === f.id);
-        const hold = f.schedule.holds.some((h) => h.night === n.night);
-        if (p) return `<td><span class="dose${n.night === 0 ? ' dose--now' : ''}">${fmt0(p.mm)}</span></td>`;
-        if (hold) return '<td><span class="dose dose--hold" title="Väntar på regn">regn</span></td>';
-        return '<td><span class="dose dose--none">·</span></td>';
+      <tr class="week__wx"><th scope="row">Regn, mm</th>${days.map((d, i) => {
+        const w = s.weather.forecast[i];
+        return `<td${est(d, i)}>${w && w.rain >= 0.5 ? fmt0(w.rain) : '–'}</td>`;
+      }).join('')}</tr>
+      ${s.fields.map((f) => `<tr><th scope="row">${esc(f.name)}</th>${f.outlook.slice(0, n).map((d, i) => {
+        const label = `${weekdayShort(d.date)} ${dateShort(d.date)}: uppskattad markfukt ${pct1(d.theta)} %`;
+        const text = d.mm ? fmt0(d.mm) : d.hold ? 'regn' : '';
+        const cls = `cell cell--${d.status}${d.mm ? ' cell--dose' : ''}${d.mm && i === 0 ? ' cell--now' : ''}${d.hold ? ' cell--hold' : ''}`;
+        return `<td${est(d, i)}><span class="${cls}" title="${esc(label)}">${text}</span></td>`;
       }).join('')}</tr>`).join('')}
     </tbody>
   </table></div>
-  <p class="hint">Siffran är givan i mm natten efter den dagen. Planen räknas om varje dag när nya mätvärden och prognoser kommer.</p>`;
+  <ul class="legend">
+    <li><span class="cell cell--ok"></span>Bra fukt</li>
+    <li><span class="cell cell--warn"></span>På gränsen</li>
+    <li><span class="cell cell--bad"></span>Torrt, vattna senast dagen innan</li>
+  </ul>
+  <p class="hint">Siffran är givan i mm natten efter den dagen. ${hint} Planen räknas om varje dag när nya mätvärden och prognoser kommer.</p>`;
 }
 
 function planCard(f, s) {
@@ -507,14 +596,52 @@ function planCard(f, s) {
     <header class="card__head"><h2>${esc(f.name)}</h2><span class="muted">${esc(f.cropName)} · ${fmt1(f.areaHa)} ha</span></header>
     <p class="plancard__title">${esc(a.title)}</p>
     ${numbers}${limited}
-    <p class="why"><b>Varför?</b> ${esc(a.reason)}</p>
     ${later.length ? `<p class="hint">Därefter: ${later.join(', ')}.</p>` : ''}
     ${a.kind === 'tonight' ? `<button type="button" class="btn btn--done" data-action="done" data-key="${p.key}" data-field="${f.id}" data-mm="${p.mm}" data-m3="${p.volumeM3}">${icon('check')}Gjort</button>` : ''}
-    ${numbersBehind(f, s)}
+    ${numbersBehind(f, s, a.reason)}
   </section>`;
 }
 
-export function plan(s) {
+/** Logging irrigation by hand, whether or not the plan asked for it. Closed it is one big button. */
+function logForm(s, draft) {
+  if (!draft) {
+    return `<button type="button" class="btn btn--primary btn--wide btn--log" data-action="log-open">${icon('plus')}Logga bevattning</button>`;
+  }
+  const fields = s.fields.map((f) => `<label class="check">
+      <input type="checkbox" data-log="field" value="${esc(f.id)}"${draft.fields.includes(f.id) ? ' checked' : ''}>
+      <span><b>${esc(f.name)}</b>${esc(f.cropName)} · ${fmt1(f.areaHa)} ha</span>
+    </label>`).join('');
+  const mm = Number(String(draft.mm).replace(',', '.'));
+  const areaHa = s.fields.filter((f) => draft.fields.includes(f.id)).reduce((a, f) => a + f.areaHa, 0);
+  const volume = mm > 0 && areaHa > 0 ? `<p class="hint">Blir ungefär <b>${fmtM3(mm * areaHa * 10)} m³</b> ur dammen.</p>` : '';
+  return `<section class="card logform">
+    <header class="card__head"><h2>${icon('plus')}Logga bevattning</h2></header>
+    <form data-form="log" novalidate>
+      <fieldset class="logform__fields">
+        <legend class="fld__label">Vilka fält har du vattnat?</legend>
+        ${fields}
+      </fieldset>
+      <div class="form">
+        <label class="fld">
+          <span class="fld__label">Datum</span>
+          <span class="fld__in"><input type="date" data-log="date" value="${esc(draft.date)}" max="${s.today}" required></span>
+        </label>
+        <label class="fld">
+          <span class="fld__label">Giva per fält</span>
+          <span class="fld__in"><input type="number" inputmode="decimal" step="any" min="0" data-log="mm" value="${esc(draft.mm)}" placeholder="t.ex. 25"><em>mm</em></span>
+        </label>
+      </div>
+      ${volume}
+      ${draft.error ? `<p class="limit">${icon('warn')}${esc(draft.error)}</p>` : ''}
+      <div class="logform__actions">
+        <button type="submit" class="btn btn--primary">${icon('check')}Spara</button>
+        <button type="button" class="btn btn--ghost" data-action="log-cancel">Avbryt</button>
+      </div>
+    </form>
+  </section>`;
+}
+
+export function plan(s, ui = {}) {
   const { plan: pl, pond: p, headline: h } = s;
   const tonight = pl.tonight;
   const sorted = s.fields.slice().sort((a, b) =>
@@ -523,7 +650,7 @@ export function plan(s) {
   const summary = `<section class="hero hero--${h.status} hero--compact">
     <div class="hero__icon">${icon(h.status)}</div>
     <div class="hero__body">
-      <p class="eyebrow">Bevattningsplan, sju dygn</p>
+      <p class="eyebrow">Bevattningsplan, ${dateLong(s.today)}</p>
       <h1>${esc(h.title)}</h1>
       <p class="hero__text">${esc(h.text)}</p>
     </div>
@@ -542,22 +669,25 @@ export function plan(s) {
     ${rankingList(pl.ranking)}
   </section>` : '';
 
-  const done = pl.done.length ? `<section class="card">
-    <header class="card__head"><h2>${icon('check')}Gjort</h2></header>
+  const done = pl.done.length ? `<details class="card behind behind--card"><summary>Bevattningshistorik</summary>
     <ul class="donelist">${pl.done.map((d) => `<li>
-      <div><b>${esc(d.fieldName)}</b><span>${fmt0(d.mm)} mm · ${fmtM3(d.volumeM3)} m³ · avbockat ${clock(d.ts)}</span></div>
+      <div><b>${esc(d.fieldName)}</b><span>${fmt0(d.mm)} mm · ${fmtM3(d.volumeM3)} m³ · ${d.source === 'manual'
+        ? `loggat ${d.date === s.today ? 'i dag' : dateShort(d.date)}`
+        : `avbockat ${clock(d.ts)}`}</span></div>
       <button type="button" class="btn btn--ghost" data-action="undo" data-id="${esc(d.id)}">${icon('undo')}Ångra</button>
     </li>`).join('')}</ul>
-    <p class="hint">Avbockad bevattning dras från dammen och läggs till markfukten direkt.</p>
-  </section>` : '';
+    <p class="hint">Bevattning från i dag dras från dammen och läggs till markfukten direkt. Tidigare dagar syns redan i mätvärdena och används för dammens vattenbalans.</p>
+  </details>` : '';
 
   return `<div class="stack">
     ${summary}
     ${shortage}
     <section class="card">
-      <header class="card__head"><h2>Veckan i en blick</h2></header>
-      ${weekGrid(s)}
+      <header class="card__head"><h2>Dygnsblick</h2>
+        ${seg('outlookRange', ui.outlookRange ?? 'week', [['week', '7 dagar'], ['month', '1 månad']])}</header>
+      ${outlookGrid(s, ui.outlookRange)}
     </section>
+    ${logForm(s, ui.log)}
     <div class="pagehead pagehead--sub"><h2>Fält för fält</h2></div>
     <div class="grid grid--two">${sorted.map((f) => planCard(f, s)).join('')}</div>
     ${done}
@@ -680,7 +810,14 @@ const select = (label, path, value, options) => `<label class="fld">
     .map(([v, name]) => `<option value="${v}"${v === value ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></span>
 </label>`;
 
-export function settings(s, demo) {
+function apiPill(api) {
+  if (api.status === 'online') return pill('ok', 'Ansluten');
+  if (api.status === 'off') return '<span class="tag">Av</span>';
+  if (api.status === 'unknown') return '<span class="tag">Ansluter…</span>';
+  return pill('warn', 'Ingen kontakt');
+}
+
+export function settings(s, demo, api = { status: 'off', url: '' }) {
   const c = s.config;
   const cropOptions = Object.entries(CROPS).map(([id, crop]) => [id, crop.name]);
   const soilOptions = Object.entries(SOILS).map(([id, soil]) => [id, soil.name]);
@@ -689,7 +826,7 @@ export function settings(s, demo) {
   <div class="stack">
     <section class="card card--demo">
       <header class="card__head"><h2>Demoläge</h2><span class="tag">Simulerad data</span></header>
-      <p class="card__line">All data i appen är simulerad och spelas upp på ${dateLong(s.today)}. Välj ett läge att visa:</p>
+      <p class="card__line">${s.pond.live ? 'Utom bojens värden, märkta Från bojen, är all data i appen simulerad' : 'All data i appen är simulerad'} och spelas upp på ${dateLong(s.today)}. Välj ett läge att visa:</p>
       <div class="scenarios">${Object.entries(SCENARIOS).map(([id, scn]) => `<button type="button" class="scenario" data-action="scenario" data-value="${id}" aria-pressed="${id === demo.scenario}">
         <b>${scn.name}</b><span>${scn.desc}</span>
       </button>`).join('')}</div>
@@ -699,8 +836,29 @@ export function settings(s, demo) {
     </section>
 
     <section class="card">
+      <header class="card__head"><h2>Server</h2>${apiPill(api)}</header>
+      <p class="card__line">${api.status === 'online'
+        ? api.error
+          ? `${esc(api.error)} Bojens mätvärden visas, men bevattningsloggen sparas bara i den här webbläsaren.`
+          : api.hasKey
+            ? 'Appen hämtar bojens mätvärden från servern och sparar bevattningsloggen där, så att alla mobiler på gården ser samma sak.'
+            : 'Appen hämtar bojens mätvärden från servern. Utan nyckel sparas bevattningsloggen bara i den här webbläsaren.'
+        : api.status === 'off'
+          ? 'Ingen server är vald. Appen visar simulerade mätvärden och sparar bara i den här webbläsaren.'
+          : `${esc(api.error || 'Ingen kontakt med servern än.')} Appen fortsätter med simulerade mätvärden och sparar i webbläsaren tills servern svarar.`}</p>
+      <div class="form"><label class="fld"><span class="fld__label">Serverns adress</span>
+        <span class="fld__in"><input type="url" inputmode="url" data-api-url value="${esc(api.url)}" placeholder="http://localhost:8000"></span>
+        <span class="fld__hint">Lämna tomt för att bara använda demon.</span></label>
+        <label class="fld"><span class="fld__label">Gårdens nyckel</span>
+        <span class="fld__in"><input type="password" autocomplete="off" data-api-key placeholder="${api.hasKey ? 'Sparad i den här webbläsaren' : ''}"></span>
+        <span class="fld__hint">Behövs bara för att spara bevattningsloggen på servern.</span></label></div>
+    </section>
+
+    <section class="card">
       <header class="card__head"><h2>Gård</h2></header>
       <div class="form">${text('Gårdens namn', 'farm.name', c.farm.name)}</div>
+      <a class="btn btn--primary ob-start" href="#/ny-gard">${icon('map')}Lägg in din gård steg för steg${icon('chevron')}</a>
+      <p class="hint">Hitta gården på satellitkartan, välj fälten ur Jordbruksverkets åkerblock och ange gröda, jord och damm.</p>
     </section>
 
     <section class="card">
@@ -723,7 +881,8 @@ export function settings(s, demo) {
           ${num('Areal', `fields.${i}.areaHa`, f.areaHa, 'ha')}
           ${select('Gröda', `fields.${i}.crop`, f.crop, cropOptions)}
           ${text('Sådatum', `fields.${i}.sowDate`, f.sowDate, 'date')}
-          ${select('Jordart', `fields.${i}.soil`, f.soil, soilOptions)}
+          ${select('Jordart', `fields.${i}.soil`, f.soil.class, soilOptions)}
+          <p class="hint">${esc(soilText(f.soil))}.${f.soil.source === 'default' ? ' Välj rätt jordart när du vet.' : ''}</p>
           ${num('Förväntad skörd', `fields.${i}.yieldTHa`, f.yieldTHa, 'ton/ha')}
           ${text('Markfuktgivare', `fields.${i}.sensorId`, f.sensorId || '')}
         </div>
@@ -757,5 +916,146 @@ export function settings(s, demo) {
       </div>
       <p class="hint">Gränserna ställs in per gård. Ändringar sparas direkt.</p>
     </section>
+  </div>`;
+}
+
+// --- Väder -----------------------------------------------------------------
+
+const signed = (x) => `${x < -0.05 ? '−' : ''}${fmt0(Math.abs(x))}`; // proper minus sign, no "-0"
+const temp = (x) => `${signed(x)}°`;
+const tempC = (x) => `${signed(x)} °C`;
+const capitalize = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const mmText = (x) => (x >= 0.95 ? `${fmt0(x)} mm` : x >= 0.1 ? `${fmt1(x)} mm` : '–');
+
+/** "i dag", "i morgon", "på torsdag" for a date counted from today. */
+function dayWord(iso, today) {
+  const diff = Math.round((localMidnight(iso) - localMidnight(today)) / DAY_MS);
+  if (diff === 0) return 'i dag';
+  if (diff === 1) return 'i morgon';
+  return `på ${weekday(iso)}`;
+}
+
+/**
+ * What the forecast means for watering, in the same rules the advice uses.
+ * days = [{ date, tMin, tMax, rain, wind, et0 }], today first.
+ */
+function weatherNotes(days, today) {
+  const notes = [];
+  const soon = days.slice(0, 3);
+  const hold = soon.find((d) => d.rain > RAIN_HOLD_MM);
+  const wet = days.slice(0, 5).find((d) => d.rain > EFFECTIVE_RAIN_MIN_MM);
+  if (hold) {
+    notes.push({ icon: 'rain', title: `${fmt0(hold.rain)} mm regn ${dayWord(hold.date, today)}`,
+      text: `Mer än ${fmt0(RAIN_HOLD_MM)} mm. Vänta med att vattna och se vad som kommer.` });
+  } else if (wet) {
+    notes.push({ icon: 'rain', title: `Regn ${dayWord(wet.date, today)}, ${fmt0(wet.rain)} mm`,
+      text: 'Det når rötterna och räknas med i råden.' });
+  } else {
+    notes.push({ icon: 'sun', title: 'Inget regn att räkna med de närmaste fem dygnen',
+      text: `Regn under ${fmt0(EFFECTIVE_RAIN_MIN_MM)} mm på ett dygn når inte ner till rötterna.` });
+  }
+  const windy = days.slice(0, 5).find((d) => d.wind > HARD_WIND_MS);
+  if (windy) {
+    notes.push({ icon: 'wind', status: 'warn', title: `Hård vind ${dayWord(windy.date, today)}, ${fmt0(windy.wind)} m/s`,
+      text: 'Vattna inte då. Vinden blåser bort vattnet och sprider det ojämnt.' });
+  }
+  const frost = days.slice(0, 7).find((d) => d.tMin <= 0);
+  if (frost) {
+    notes.push({ icon: 'snow', status: 'warn', title: `Frost ${dayWord(frost.date, today)}, ${tempC(frost.tMin)}`,
+      text: 'Risk för frostskador på känsliga grödor.' });
+  }
+  const et0 = days.slice(0, 5).reduce((a, d) => a + d.et0, 0) / Math.min(5, days.length || 1);
+  notes.push({ icon: 'field', title: `Jorden torkar ut ca ${fmt1(et0)} mm per dygn`,
+    text: 'Avdunstningen (ET₀) de närmaste fem dygnen. Grödan drar mer eller mindre än så beroende på stadium.' });
+  return notes;
+}
+
+const noteList = (notes) => `<ul class="wxnotes">${notes.map((n) => `<li class="${n.status ? `is-${n.status}` : ''}">
+  ${icon(n.icon)}<div><b>${esc(n.title)}</b><span>${esc(n.text)}</span></div></li>`).join('')}</ul>`;
+
+function dayList(days, today, { probability }) {
+  return `<ol class="wxdays">${days.map((d) => `<li class="${d.rain >= 1 ? 'is-wet' : ''}">
+    <span class="wxdays__day"><b>${d.date === today ? 'I dag' : capitalize(weekdayShort(d.date))}</b><span>${dateShort(d.date)}</span></span>
+    <span class="wxdays__sym" title="${esc(symbolText(d.symbol) || '')}">${icon(d.symbol ? symbolIcon(d.symbol) : rainIcon(d.rain))}</span>
+    <span class="wxdays__temp"><b>${temp(d.tMax)}</b><span>${temp(d.tMin)}</span></span>
+    <span class="wxdays__rain"><b>${mmText(d.rain)}</b>${probability && d.rainProb >= 10 ? `<span>${fmt0(d.rainProb)} %</span>` : ''}</span>
+    <span class="wxdays__wind">${icon('wind')}<b>${fmt0(d.wind)}</b><span>m/s</span></span>
+  </li>`).join('')}</ol>`;
+}
+
+const rainIcon = (mm) => (mm >= 3 ? 'rain' : mm >= 0.5 ? 'cloudsun' : 'sun');
+
+function hourStrip(points, now) {
+  const from = points.findIndex((p) => p.t >= now - 30 * 60000);
+  const next = points.slice(Math.max(0, from), Math.max(0, from) + 24).filter((p, i, all) => i === 0 || p.t - all[i - 1].t <= 3600000);
+  return `<div class="wxhours" role="list">${next.map((p, i) => {
+    const { hour } = localParts(p.t);
+    return `<div class="wxhours__h${p.rain >= 0.1 ? ' is-wet' : ''}" role="listitem">
+      <span class="wxhours__time">${i === 0 ? 'Nu' : String(hour).padStart(2, '0')}</span>
+      ${icon(symbolIcon(p.symbol))}
+      <b>${temp(p.temp)}</b>
+      <span class="wxhours__rain">${p.rain >= 0.1 ? fmt1(p.rain) : '–'}</span>
+      <span class="wxhours__wind">${fmt0(p.wind)}</span>
+    </div>`;
+  }).join('')}</div>
+  <p class="hint">Översta raden är klockslaget, sedan temperatur, regn i mm och vind i m/s.</p>`;
+}
+
+export function weather(s, ui, wx, now, days) {
+  const source = seg('wxSource', ui.wxSource, [['smhi', 'Prognos från SMHI'], ['demo', 'Demons väder']]);
+  const head = `<div class="pagehead"><h1>Väder</h1></div>
+    <p class="wxplace">${icon('map')}<span>${esc(s.farm.name)}${s.farm.location ? `, ${fmt2(s.farm.location.lat)}° N ${fmt2(s.farm.location.lon)}° Ö` : ''}</span></p>
+    ${source}`;
+
+  if (ui.wxSource === 'demo') {
+    const days = s.weather.forecast;
+    return `${head}<div class="stack wxstack">
+      <p class="wxnote">${icon('clock')}<span>Simulerat sommarväder för de kommande ${days.length} dygnen, så att demon fungerar även på vintern. Det är det här vädret som råden i demon bygger på.</span></p>
+      <section class="card"><header class="card__head"><h2>För bevattningen</h2></header>${noteList(weatherNotes(days, s.today))}</section>
+      <section class="card"><header class="card__head"><h2>Sju dygn</h2></header>${dayList(days, s.today, { probability: false })}</section>
+    </div>`;
+  }
+
+  if (!wx.forecast) {
+    const body = wx.status === 'loading'
+      ? `<p class="wxnote">${icon('clock')}<span>Hämtar prognosen från SMHI …</span></p>`
+      : `<p class="wxnote is-warn">${icon('nosignal')}<span><b>${esc(wx.error || 'Prognosen gick inte att hämta.')}</b> Det finns ingen sparad prognos att visa ännu.</span></p>
+         <button type="button" class="btn btn--ghost" data-action="weather-retry">${icon('undo')}Försök igen</button>`;
+    return `${head}<div class="stack wxstack">${body}</div>`;
+  }
+
+  const f = wx.forecast;
+  const today = localParts(now).date;
+  const nowPoint = f.points.find((p) => p.t >= now - 30 * 60000) || f.points[f.points.length - 1];
+  const rain24 = f.points.filter((p) => p.t > now && p.t <= now + DAY_MS).reduce((a, p) => a + p.rain, 0);
+  const ageMin = (now - wx.fetchedAt) / 60000;
+
+  const status = wx.status === 'stale'
+    ? `<p class="wxnote is-warn">${icon('nosignal')}<span><b>${esc(wx.error)}</b> Visar prognosen som hämtades ${dateShort(localParts(wx.fetchedAt).date)} kl ${clock(wx.fetchedAt)}.</span>
+        <button type="button" class="linkbtn" data-action="weather-retry">Försök igen</button></p>`
+    : `<p class="wxnote">${icon('clock')}<span>SMHI:s prognos från kl ${clock(f.issued)}. Hämtad ${ago(ageMin)}.</span></p>`;
+
+  const nowCard = `<section class="card wxnow">
+    <span class="wxnow__icon">${icon(symbolIcon(nowPoint.symbol))}</span>
+    <div class="wxnow__main">
+      <p class="eyebrow">Nu</p>
+      <p class="big">${tempC(nowPoint.temp)}</p>
+      <p class="wxnow__sym">${esc(symbolText(nowPoint.symbol))}</p>
+    </div>
+    <dl class="wxnow__facts">
+      <div><dt>Vind</dt><dd>${fmt0(nowPoint.wind)} m/s${nowPoint.gust ? ` <span>(byar ${fmt0(nowPoint.gust)})</span>` : ''}</dd></div>
+      <div><dt>Regn kommande dygn</dt><dd>${mmText(rain24)}</dd></div>
+    </dl>
+  </section>`;
+
+  return `${head}<div class="stack wxstack">
+    ${status}
+    ${nowCard}
+    <section class="card"><header class="card__head"><h2>För bevattningen</h2></header>${noteList(weatherNotes(days, today))}</section>
+    <section class="card"><header class="card__head"><h2>Kommande dygnet</h2></header>${hourStrip(f.points, now)}</section>
+    <section class="card"><header class="card__head"><h2>${days.length} dygn</h2></header>${dayList(days, today, { probability: true })}
+      <p class="hint">Procenten är risken för regn. Mängden är ett medelvärde, så det kan bli mer eller mindre.</p></section>
+    <p class="wxsource">Källa: SMHI, öppna data (CC BY 4.0). Dygnssummor och avdunstning är beräknade av LIMNA.
+      Råden i demon bygger fortfarande på simulerat sommarväder, se <button type="button" class="linkbtn" data-action="ui" data-key="wxSource" data-value="demo">Demons väder</button>.</p>
   </div>`;
 }
