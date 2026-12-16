@@ -9,7 +9,7 @@ import { chooseSoil } from './soil.js';
 import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
-import { weatherState, refreshWeather, dailySummary } from './weather.js';
+import { weatherState, refreshWeather, dailySummary, placeName, refreshPlace } from './weather.js';
 import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, logout, account, fetchFarm, saveFarm } from './api.js';
 import * as onboard from './onboard.js';
 import { icon } from './icons.js';
@@ -99,7 +99,7 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'larm') html = views.alarms(snapshot);
   else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState(), loginState());
   else if (route === 'ny-gard') html = onboard.view();
-  else html = views.overview(snapshot);
+  else html = views.overview(snapshot, farmForecast());
   view.innerHTML = html;
   view.dataset.route = route;
 
@@ -123,17 +123,27 @@ function selectOnMap(id) {
 // --- Weather ---------------------------------------------------------------
 // The real forecast uses the real clock; the rest of the demo plays on a summer day.
 
+// Both pages that show the weather follow the farm's own place.
 const onWeather = () => {
-  if (currentRoute().route === 'vader') requestAnimationFrame(() => render());
+  if (['vader', 'oversikt'].includes(currentRoute().route)) requestAnimationFrame(() => render());
 };
+
+/** SMHI's days for the farm's place, or null while there is none to show (the overview then uses the demo's). */
+function farmForecast() {
+  const loc = state.config.farm.location;
+  refreshWeather(loc, onWeather);
+  const wx = weatherState(loc);
+  return wx.forecast ? dailySummary(wx.forecast, Date.now(), loc.lat) : null;
+}
 
 function weatherView(snapshot) {
   const loc = state.config.farm.location;
   refreshWeather(loc, onWeather);
+  refreshPlace(loc, onWeather);
   const wx = weatherState(loc);
   const now = Date.now();
   const days = wx.forecast ? dailySummary(wx.forecast, now, loc.lat) : [];
-  return views.weather(snapshot, ui, wx, now, days);
+  return views.weather(snapshot, ui, wx, now, days, placeName(loc));
 }
 
 function commit() {
