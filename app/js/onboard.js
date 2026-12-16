@@ -536,7 +536,7 @@ export function view() {
     ${body}
     ${ob.error ? `<p class="ob-error" role="alert">${icon('warn')}<span>${esc(ob.error)}</span></p>` : ''}
     <div class="ob-nav">
-      ${ob.step > 0 ? `<button type="button" class="btn btn--ghost" data-action="ob-back">${icon('back')}Tillbaka</button>` : '<a class="btn btn--ghost" href="#/installningar">Avbryt</a>'}
+      ${ob.step > 0 ? `<button type="button" class="btn btn--ghost" data-action="ob-back">${icon('back')}Tillbaka</button>` : '<a class="btn btn--ghost" href="#/konto">Avbryt</a>'}
       ${last
         ? `<button type="button" class="btn btn--primary" data-action="ob-save">${icon('check')}Spara gården</button>`
         : `<button type="button" class="btn btn--primary" data-action="ob-next">Nästa${icon('chevron')}</button>`}
@@ -683,7 +683,7 @@ function doneStep() {
       <button type="button" class="linkbtn" data-action="ob-goto" data-step="3">Ändra jordart</button></div>
   </section>
   <section class="card card--demo">
-    <p class="card__line">När du sparar ersätter din gård demogården i appen. Väder och råd räknas på dina fält. Markfukten och dammens nivå är simulerade tills givarna och bojen sitter ute. Demogården kan du ta tillbaka under Inställningar, Återställ demon.</p>
+    <p class="card__line">När du sparar ersätter din gård demogården i appen. Väder och råd räknas på dina fält. Markfukten och dammens nivå är simulerade tills givarna och bojen sitter ute. Demogården kan du ta tillbaka under Mitt konto, Demoläge.</p>
   </section>`;
 }
 

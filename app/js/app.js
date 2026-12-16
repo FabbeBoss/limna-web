@@ -10,7 +10,7 @@ import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
 import { weatherState, refreshWeather, dailySummary, placeName, refreshPlace } from './weather.js';
-import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, logout, account, fetchFarm, saveFarm } from './api.js';
+import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, register, verifyEmail, resendVerify, logout, account, fetchFarm, saveFarm } from './api.js';
 import * as onboard from './onboard.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
@@ -23,7 +23,7 @@ const copy = (x) => JSON.parse(JSON.stringify(x));
 let sent = { log: copy(state.log), config: JSON.stringify(state.config) };
 
 // Choices that only affect what is shown, not the farm's data.
-const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi', liveMetric: 'ph', liveRange: '6' };
+const ui = { accountMode: 'login', pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi', liveMetric: 'ph', liveRange: '6' };
 
 const NAV = [
   { route: 'oversikt', label: 'Översikt', icon: 'home' },
@@ -33,17 +33,21 @@ const NAV = [
   { route: 'vader', label: 'Väder', icon: 'cloudsun' },
   { route: 'ekonomi', label: 'Ekonomi', icon: 'money' },
   { route: 'larm', label: 'Larm', icon: 'bell', extra: true },
-  { route: 'installningar', label: 'Inställningar', icon: 'settings', extra: true },
+  { route: 'konto', label: 'Mitt konto', icon: 'user', extra: true },
 ];
 
 /** The demo runs on the real date and clock; the simulation makes it play like midsummer. */
 const demoNow = () => Date.now();
 
 // Pages reached from a button, not from the menu.
-const HIDDEN = { 'ny-gard': 'Lägg in din gård' };
+const HIDDEN = { 'ny-gard': 'Lägg in din gård', verifiera: 'Bekräfta e-post' };
+
+// Old addresses that still work.
+const ALIAS = { installningar: 'konto' };
 
 function currentRoute() {
-  const [route, param] = location.hash.replace(/^#\/?/, '').split('/');
+  const [raw, param] = location.hash.replace(/^#\/?/, '').split('/');
+  const route = ALIAS[raw] ?? raw;
   return { route: NAV.some((n) => n.route === route) || HIDDEN[route] ? route : 'oversikt', param };
 }
 
@@ -56,13 +60,13 @@ function renderShell(snapshot, route) {
     <span class="top__farm">${escapeHtml(snapshot.farm.name)}</span>
     <a class="iconbtn" href="#/larm" aria-label="Larm${alarmCount ? `, ${alarmCount} aktiva` : ''}"${route === 'larm' ? ' aria-current="page"' : ''}>
       ${icon('bell')}${alarmCount ? `<span class="badge">${alarmCount}</span>` : ''}</a>
-    <a class="iconbtn" href="#/installningar" aria-label="Inställningar"${route === 'installningar' ? ' aria-current="page"' : ''}>${icon('settings')}</a>`;
+    <a class="acctbtn${account() ? ' is-in' : ''}" href="#/konto"${route === 'konto' ? ' aria-current="page"' : ''}>${icon('user')}<span>${account() ? 'Mitt konto' : 'Logga in'}</span></a>`;
 
   document.getElementById('nav').innerHTML = `
     <a class="brand brand--side" href="#/oversikt" aria-label="LIMNA, till översikten"><i class="brand__ic" aria-hidden="true"></i><i class="brand__wm" aria-hidden="true"></i></a>
     <span class="nav__farm">${escapeHtml(snapshot.farm.name)}</span>
-    ${NAV.map((n) => `<a class="nav__item${n.extra ? ' nav__item--extra' : ''}" href="#/${n.route}"${n.route === route ? ' aria-current="page"' : ''}>
-      ${icon(n.icon)}<span>${n.label}</span>${n.route === 'larm' && alarmCount ? `<span class="badge">${alarmCount}</span>` : ''}
+    ${NAV.map((n) => `<a class="nav__item${n.extra ? ' nav__item--extra' : ''}${n.route === 'konto' ? ` nav__item--acct${account() ? ' is-in' : ''}` : ''}" href="#/${n.route}"${n.route === route ? ' aria-current="page"' : ''}>
+      ${icon(n.icon)}<span>${n.route === 'konto' && !account() ? 'Logga in' : n.label}</span>${n.route === 'larm' && alarmCount ? `<span class="badge">${alarmCount}</span>` : ''}
     </a>`).join('')}`;
 
   // Quiet when all is well: the line only shows when the buoy has gone silent.
@@ -97,8 +101,12 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);
   else if (route === 'vader') html = weatherView(snapshot);
   else if (route === 'larm') html = views.alarms(snapshot);
-  else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState(), loginState());
+  else if (route === 'konto') html = views.settings(snapshot, state.demo, apiState(), loginState());
   else if (route === 'ny-gard') html = onboard.view();
+  else if (route === 'verifiera') {
+    html = views.verifyPage({ busy: verifying === param && !verifyMsg, message: verifyMsg });
+    onVerify(param);
+  }
   else html = views.overview(snapshot, farmForecast());
   view.innerHTML = html;
   view.dataset.route = route;
@@ -233,9 +241,9 @@ function saveLog() {
 }
 
 document.addEventListener('submit', (ev) => {
-  if (ev.target.dataset.form === 'login') {
+  if (ev.target.dataset.form === 'login' || ev.target.dataset.form === 'register') {
     ev.preventDefault();
-    onLogin(ev.target);
+    onLogin(ev.target, ev.target.dataset.form === 'register');
     return;
   }
   if (ev.target.dataset.form === 'ob-search') {
@@ -309,6 +317,15 @@ document.addEventListener('click', (ev) => {
     state.demo.scenario = el.dataset.value;
     state.log = []; // ticked-off irrigations belong to the scenario they were made in
     commit();
+  } else if (action === 'resend-verify') {
+    onResend();
+  } else if (action === 'account-mode') {
+    ui.accountMode = el.dataset.value;
+    pendingEmail = '';
+    needsVerify = false;
+    resent = false;
+    loginMsg = '';
+    render();
   } else if (action === 'logout') {
     onLogout();
   } else if (action === 'reset' && state.account) {
@@ -443,50 +460,116 @@ async function syncNow() {
 const BEFORE_LOGIN = 'limna.demo.beforeLogin';
 let loginMsg = '';
 let loggingIn = false;
+let justJoined = false;   // show a welcome after the link in the e-mail was opened
+let loginEmail = '';     // kept in the field when the form is drawn again
+let pendingEmail = '';   // signed up, waiting for the link in the e-mail
+let needsVerify = false; // the login was refused until the e-mail is confirmed
+let resent = false;
+let verifying = '';      // the link being confirmed now
+let verifyMsg = '';
 
-async function onLogin(form) {
+async function onLogin(form, isNew = false) {
   if (loggingIn) return;
   const email = form.querySelector('[name=email]').value.trim();
   const password = form.querySelector('[name=password]').value;
   if (!email || !password) return;
+  loginEmail = email;
+  if (isNew && password !== form.querySelector('[name=password2]').value) {
+    loginMsg = 'Lösenorden är inte lika.';
+    return render();
+  }
   loggingIn = true;
   loginMsg = '';
+  needsVerify = false;
+  resent = false;
   render();
   try {
-    const acc = await login(email, password);
-    const r = await fetchFarm(acc.farmId);
-    let config;
-    let log = [];
-    if (r.notFound) {
-      // First login to this account: the farm set up in this browser becomes its farm.
-      config = copy(state.config);
-      config.farm.id = acc.farmId;
-      log = copy(state.log);
+    if (isNew) {
+      await register(email, password);
+      pendingEmail = email;
     } else {
-      config = r.config;
+      await enterAccount(await login(email, password));
     }
-    if (acc.buoys.length && !acc.buoys.includes(config.pond.buoyId)) config.pond.buoyId = acc.buoys[0];
-    if (r.notFound || r.config.pond.buoyId !== config.pond.buoyId) await saveFarm(config);
-    if (!state.account) {
-      try {
-        localStorage.setItem(BEFORE_LOGIN, JSON.stringify(state));
-      } catch {
-        // The demo starts over at logout.
-      }
-    }
-    state = fromSaved({ config, log, demo: state.demo, account: acc.farmId });
-    saveState(state);
-    sent = { log: copy(state.log), config: JSON.stringify(state.config) };
-    connect();
   } catch (err) {
-    loginMsg = err.message === 'no api' ? 'Ingen server är vald.' : err.message || 'Inloggningen gick inte.';
+    needsVerify = err.status === 403;
+    loginMsg = accountError(err, isNew ? 'Kontot gick inte att skapa.' : 'Inloggningen gick inte.');
   } finally {
     loggingIn = false;
     render();
   }
 }
 
+/** The page the link in the e-mail opens: confirm, log in, then on to Mitt konto. */
+/** A message the person can act on. The browser's own network errors ("Failed to fetch") are English and say nothing. */
+function accountError(err, fallback) {
+  if (err.message === 'no api') return 'Ingen server är vald.';
+  if (err.refused) return err.message || fallback;   // the server answered: its words are meant for people
+  if (err.name === 'AbortError' || err instanceof TypeError) return 'Ingen kontakt med servern. Kontrollera nätet och försök igen.';
+  return err.message || fallback;
+}
+
+async function onVerify(token) {
+  if (!token || verifying === token) return;
+  verifying = token;
+  verifyMsg = '';
+  try {
+    const acc = await verifyEmail(token);
+    pendingEmail = '';
+    justJoined = true;
+    ui.accountMode = 'login';
+    await enterAccount(acc);
+    verifying = '';   // the same link again gets the server's answer, not a page left waiting
+    location.hash = '#/konto';
+  } catch (err) {
+    verifyMsg = accountError(err, 'Länken gick inte att använda.');
+    render();
+  }
+}
+
+async function onResend() {
+  const email = pendingEmail || loginEmail;
+  if (!email) return;
+  try {
+    await resendVerify(email);
+    resent = true;
+    loginMsg = '';
+  } catch (err) {
+    loginMsg = accountError(err, 'Mejlet gick inte att skicka.');
+  }
+  render();
+}
+
+/** Logged in: open the account's farm, or give it this browser's farm the first time. */
+async function enterAccount(acc) {
+  const r = await fetchFarm(acc.farmId);
+  let config;
+  let log = [];
+  if (r.notFound) {
+    // First login to this account: the farm set up in this browser becomes its farm.
+    config = copy(state.config);
+    config.farm.id = acc.farmId;
+    log = copy(state.log);
+  } else {
+    config = r.config;
+  }
+  if (acc.buoys.length && !acc.buoys.includes(config.pond.buoyId)) config.pond.buoyId = acc.buoys[0];
+  if (r.notFound || r.config.pond.buoyId !== config.pond.buoyId) await saveFarm(config);
+  if (!state.account) {
+    try {
+      localStorage.setItem(BEFORE_LOGIN, JSON.stringify(state));
+    } catch {
+      // The demo starts over at logout.
+    }
+  }
+  state = fromSaved({ config, log, demo: state.demo, account: acc.farmId });
+  saveState(state);
+  sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+  connect();
+}
+
 async function onLogout() {
+  justJoined = false;
+  ui.accountMode = 'login';   // back here, it is to log in again
   await logout();
   leaveAccount();
 }
@@ -507,7 +590,10 @@ function leaveAccount() {
   connect();
 }
 
-export const loginState = () => ({ busy: loggingIn, message: loginMsg });
+export const loginState = () => ({
+  busy: loggingIn, message: loginMsg, mode: ui.accountMode, joined: justJoined, email: loginEmail,
+  pending: pendingEmail, needsVerify, resent,
+});
 
 async function connect() {
   synced = false;
