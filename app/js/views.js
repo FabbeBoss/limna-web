@@ -828,6 +828,20 @@ function accountCard(api, login) {
       <button type="button" class="btn btn--ghost" data-action="logout">Logga ut</button>
     </section>`;
   }
+  if (login.pending) {
+    return `<section class="card" id="konto">
+      <header class="card__head"><h2>Kolla din mejl</h2>${pill('warn', 'Inte bekräftat')}</header>
+      <p class="card__line">Vi har skickat en länk till <b>${esc(login.pending)}</b>. Klicka på den för att bekräfta kontot, så loggas du in. Länken gäller i två dygn.</p>
+      <p class="hint">Inget mejl? Titta i skräpposten, eller skicka ett nytt.</p>
+      ${login.resent ? '<p class="card__line" role="status"><b>Nytt mejl skickat.</b></p>' : ''}
+      ${login.message ? `<p class="card__line" role="alert"><b>${esc(login.message)}</b></p>` : ''}
+      <div class="ob-row">
+        <button type="button" class="btn btn--ghost" data-action="resend-verify">Skicka nytt mejl</button>
+        <button type="button" class="btn btn--ghost" data-action="account-mode" data-value="register">Fel adress? Börja om</button>
+      </div>
+      <button type="button" class="linkbtn" data-action="account-mode" data-value="login">Redan bekräftat? Logga in</button>
+    </section>`;
+  }
   const isNew = login.mode === 'register';
   return `<section class="card" id="konto">
     <div class="seg acct__seg" role="group" aria-label="Logga in eller skapa konto">
@@ -835,7 +849,7 @@ function accountCard(api, login) {
       <button type="button" class="seg__btn" data-action="account-mode" data-value="register" aria-pressed="${isNew}">Skapa konto</button>
     </div>
     <p class="card__line">${isNew
-      ? 'Ett konto är gratis. Din gård sparas då på servern och följer med till alla dina enheter. Bojen kopplar vi till kontot när den är på plats.'
+      ? 'Ett konto är gratis. Din gård sparas då på servern och följer med till alla dina enheter. Du får ett mejl med en länk som bekräftar adressen. Bojen kopplar vi till kontot när den är på plats.'
       : 'Med ett konto ser du din gård och bojens riktiga mätvärden. Utan inloggning visar appen en demo med simulerade värden.'}</p>
     <form class="form" data-form="${isNew ? 'register' : 'login'}">
       <label class="fld"><span class="fld__label">E-post</span>
@@ -846,11 +860,25 @@ function accountCard(api, login) {
       ${isNew ? `<label class="fld"><span class="fld__label">Lösenordet igen</span>
         <span class="fld__in"><input type="password" name="password2" autocomplete="new-password" minlength="10" required></span></label>` : ''}
       ${login.message ? `<p class="card__line" role="alert"><b>${esc(login.message)}</b></p>` : ''}
+      ${login.needsVerify ? (login.resent
+        ? '<p class="card__line" role="status"><b>Nytt mejl skickat.</b> Klicka på länken i det.</p>'
+        : '<button type="button" class="btn btn--ghost" data-action="resend-verify">Skicka nytt mejl</button>') : ''}
       <button type="submit" class="btn btn--primary"${login.busy ? ' disabled' : ''}>${login.busy
         ? (isNew ? 'Skapar kontot…' : 'Loggar in…')
         : (isNew ? 'Skapa konto' : 'Logga in')}</button>
     </form>
   </section>`;
+}
+
+/** The page the link in the e-mail opens. */
+export function verifyPage(v) {
+  return `<div class="pagehead"><h1>Bekräfta e-post</h1></div>
+  <div class="stack"><section class="card">
+    ${v.message
+      ? `<p class="card__line" role="alert"><b>${esc(v.message)}</b></p>
+        <a class="btn btn--primary" href="#/konto">Till Mitt konto${icon('chevron')}</a>`
+      : '<p class="card__line" role="status">Bekräftar kontot och loggar in…</p>'}
+  </section></div>`;
 }
 
 /** A section folded shut until opened: the settings that are not needed every day. */

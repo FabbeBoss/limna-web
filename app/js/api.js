@@ -97,13 +97,26 @@ export async function login(email, password) {
   return account();
 }
 
-/** Make an account and log in to it. Same answer as login(); the server gives it a farm of its own. */
-export async function register(email, password) {
-  const r = await call('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }), auth: false });
+/**
+ * Make an account. The server mails a link to the address; the account can log in
+ * once the link is opened (verifyEmail). The server gives it a farm of its own.
+ */
+export function register(email, password) {
+  return call('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }), auth: false });
+}
+
+/** The link in the e-mail was opened: confirm the account and log in to it. */
+export async function verifyEmail(token) {
+  const r = await call('/api/auth/verify', { method: 'POST', body: JSON.stringify({ token }), auth: false });
   writeSession({ token: r.token, email: r.email, farmId: r.farmId, buoys: r.buoys || [] });
   buoyLocked = false;
   lastError = '';
   return account();
+}
+
+/** Mail a new link to an account that is not confirmed yet. */
+export function resendVerify(email) {
+  return call('/api/auth/resend', { method: 'POST', body: JSON.stringify({ email }), auth: false });
 }
 
 /** Log out here and end the session on the server (best effort). */

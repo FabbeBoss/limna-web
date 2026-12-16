@@ -10,7 +10,7 @@ import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
 import { weatherState, refreshWeather, dailySummary } from './weather.js';
-import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, register, logout, account, fetchFarm, saveFarm } from './api.js';
+import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, register, verifyEmail, resendVerify, logout, account, fetchFarm, saveFarm } from './api.js';
 import * as onboard from './onboard.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
@@ -40,7 +40,7 @@ const NAV = [
 const demoNow = () => Date.now();
 
 // Pages reached from a button, not from the menu.
-const HIDDEN = { 'ny-gard': 'Lägg in din gård' };
+const HIDDEN = { 'ny-gard': 'Lägg in din gård', verifiera: 'Bekräfta e-post' };
 
 // Old addresses that still work.
 const ALIAS = { installningar: 'konto' };
@@ -103,6 +103,10 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'larm') html = views.alarms(snapshot);
   else if (route === 'konto') html = views.settings(snapshot, state.demo, apiState(), loginState());
   else if (route === 'ny-gard') html = onboard.view();
+  else if (route === 'verifiera') {
+    html = views.verifyPage({ busy: verifying === param && !verifyMsg, message: verifyMsg });
+    onVerify(param);
+  }
   else html = views.overview(snapshot);
   view.innerHTML = html;
   view.dataset.route = route;
@@ -303,8 +307,13 @@ document.addEventListener('click', (ev) => {
     state.demo.scenario = el.dataset.value;
     state.log = []; // ticked-off irrigations belong to the scenario they were made in
     commit();
+  } else if (action === 'resend-verify') {
+    onResend();
   } else if (action === 'account-mode') {
     ui.accountMode = el.dataset.value;
+    pendingEmail = '';
+    needsVerify = false;
+    resent = false;
     loginMsg = '';
     render();
   } else if (action === 'logout') {
@@ -441,55 +450,103 @@ async function syncNow() {
 const BEFORE_LOGIN = 'limna.demo.beforeLogin';
 let loginMsg = '';
 let loggingIn = false;
-let justJoined = false;
-let loginEmail = '';   // show a welcome after sign-up
+let justJoined = false;   // show a welcome after the link in the e-mail was opened
+let loginEmail = '';     // kept in the field when the form is drawn again
+let pendingEmail = '';   // signed up, waiting for the link in the e-mail
+let needsVerify = false; // the login was refused until the e-mail is confirmed
+let resent = false;
+let verifying = '';      // the link being confirmed now
+let verifyMsg = '';
 
 async function onLogin(form, isNew = false) {
   if (loggingIn) return;
   const email = form.querySelector('[name=email]').value.trim();
   const password = form.querySelector('[name=password]').value;
   if (!email || !password) return;
-  loginEmail = email;   // kept in the field when the form is drawn again
+  loginEmail = email;
   if (isNew && password !== form.querySelector('[name=password2]').value) {
     loginMsg = 'Lösenorden är inte lika.';
     return render();
   }
   loggingIn = true;
   loginMsg = '';
+  needsVerify = false;
+  resent = false;
   render();
   try {
-    const acc = isNew ? await register(email, password) : await login(email, password);
-    justJoined = isNew;
-    const r = await fetchFarm(acc.farmId);
-    let config;
-    let log = [];
-    if (r.notFound) {
-      // First login to this account: the farm set up in this browser becomes its farm.
-      config = copy(state.config);
-      config.farm.id = acc.farmId;
-      log = copy(state.log);
+    if (isNew) {
+      await register(email, password);
+      pendingEmail = email;
     } else {
-      config = r.config;
+      await enterAccount(await login(email, password));
     }
-    if (acc.buoys.length && !acc.buoys.includes(config.pond.buoyId)) config.pond.buoyId = acc.buoys[0];
-    if (r.notFound || r.config.pond.buoyId !== config.pond.buoyId) await saveFarm(config);
-    if (!state.account) {
-      try {
-        localStorage.setItem(BEFORE_LOGIN, JSON.stringify(state));
-      } catch {
-        // The demo starts over at logout.
-      }
-    }
-    state = fromSaved({ config, log, demo: state.demo, account: acc.farmId });
-    saveState(state);
-    sent = { log: copy(state.log), config: JSON.stringify(state.config) };
-    connect();
   } catch (err) {
+    needsVerify = err.status === 403;
     loginMsg = err.message === 'no api' ? 'Ingen server är vald.' : err.message || (isNew ? 'Kontot gick inte att skapa.' : 'Inloggningen gick inte.');
   } finally {
     loggingIn = false;
     render();
   }
+}
+
+/** The page the link in the e-mail opens: confirm, log in, then on to Mitt konto. */
+async function onVerify(token) {
+  if (!token || verifying === token) return;
+  verifying = token;
+  verifyMsg = '';
+  try {
+    const acc = await verifyEmail(token);
+    pendingEmail = '';
+    justJoined = true;
+    ui.accountMode = 'login';
+    await enterAccount(acc);
+    verifying = '';   // the same link again gets the server's answer, not a page left waiting
+    location.hash = '#/konto';
+  } catch (err) {
+    verifyMsg = err.message === 'no api' ? 'Ingen server är vald.' : err.message || 'Länken gick inte att använda.';
+    render();
+  }
+}
+
+async function onResend() {
+  const email = pendingEmail || loginEmail;
+  if (!email) return;
+  try {
+    await resendVerify(email);
+    resent = true;
+    loginMsg = '';
+  } catch (err) {
+    loginMsg = err.message || 'Mejlet gick inte att skicka.';
+  }
+  render();
+}
+
+/** Logged in: open the account's farm, or give it this browser's farm the first time. */
+async function enterAccount(acc) {
+  const r = await fetchFarm(acc.farmId);
+  let config;
+  let log = [];
+  if (r.notFound) {
+    // First login to this account: the farm set up in this browser becomes its farm.
+    config = copy(state.config);
+    config.farm.id = acc.farmId;
+    log = copy(state.log);
+  } else {
+    config = r.config;
+  }
+  if (acc.buoys.length && !acc.buoys.includes(config.pond.buoyId)) config.pond.buoyId = acc.buoys[0];
+  if (r.notFound || r.config.pond.buoyId !== config.pond.buoyId) await saveFarm(config);
+  if (!state.account) {
+    try {
+      localStorage.setItem(BEFORE_LOGIN, JSON.stringify(state));
+    } catch {
+      // The demo starts over at logout.
+    }
+  }
+  state = fromSaved({ config, log, demo: state.demo, account: acc.farmId });
+  saveState(state);
+  sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+  connect();
 }
 
 async function onLogout() {
@@ -515,7 +572,10 @@ function leaveAccount() {
   connect();
 }
 
-export const loginState = () => ({ busy: loggingIn, message: loginMsg, mode: ui.accountMode, joined: justJoined, email: loginEmail });
+export const loginState = () => ({
+  busy: loggingIn, message: loginMsg, mode: ui.accountMode, joined: justJoined, email: loginEmail,
+  pending: pendingEmail, needsVerify, resent,
+});
 
 async function connect() {
   synced = false;
