@@ -108,7 +108,7 @@ function render({ keepScroll = true } = {}) {
     if (openDetails.includes(el.textContent)) el.parentElement.open = true;
   });
   mountCharts(view);
-  mountMap(view, route === 'ny-gard' ? onboard.onMapTap : selectOnMap);
+  mountMap(view, route === 'ny-gard' ? onboard.onMapTap : selectOnMap, route === 'ny-gard' ? onboard.onMapView : null);
   if (keepScroll) window.scrollTo(0, scroll);
   else window.scrollTo(0, 0);
   document.title = `${NAV.find((n) => n.route === route)?.label ?? HIDDEN[route]} · Limnas demo-app`;
@@ -350,7 +350,8 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     mountCharts(document.getElementById('view'));
-    mountMap(document.getElementById('view'), currentRoute().route === 'ny-gard' ? onboard.onMapTap : selectOnMap);
+    const r = currentRoute().route;
+    mountMap(document.getElementById('view'), r === 'ny-gard' ? onboard.onMapTap : selectOnMap, r === 'ny-gard' ? onboard.onMapView : null);
   }, 150);
 });
 
