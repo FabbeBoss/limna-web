@@ -404,6 +404,8 @@ a.glance__row:hover { background: rgba(29, 71, 67, 0.04); }
 
 .pondtop { display: grid; gap: 16px; }
 .pondsvg { width: 100%; max-width: 440px; height: auto; justify-self: center; }
+.pondanswer__h { font-size: 2.1rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; margin: 2px 0 10px; }
+.pondanswer .pondsvg { display: block; margin: 14px auto 6px; }
 .ps-bed { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
 .ps-water { fill: var(--water); }
 .ps-dead { fill: var(--water-deep); }
@@ -492,6 +494,9 @@ details.behind { margin-top: 14px; border-top: 1px solid var(--line); }
 details.behind summary { display: flex; align-items: center; min-height: 48px; font-weight: 500; color: var(--ink); cursor: pointer; }
 details.behind--card { margin-top: 0; border-top: 1px solid var(--line); }
 details.behind--card summary { min-height: 30px; }
+details.behind--block { margin-top: 0; border-top: 0; }
+details.behind--block > summary { justify-content: center; min-height: 56px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-weight: 600; }
+details.behind--block[open] > summary { margin-bottom: var(--gap); }
 
 /* --- Weather --------------------------------------------------------------- */
 

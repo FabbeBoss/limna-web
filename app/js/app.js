@@ -224,6 +224,10 @@ document.addEventListener('change', (ev) => {
 });
 
 window.addEventListener('hashchange', () => render({ keepScroll: false }));
+// Charts inside a closed <details> have no width when the page is drawn: draw them when it opens.
+document.addEventListener('toggle', (ev) => {
+  if (ev.target instanceof HTMLDetailsElement && ev.target.open) mountCharts(ev.target);
+}, true);
 
 let resizeTimer;
 window.addEventListener('resize', () => {

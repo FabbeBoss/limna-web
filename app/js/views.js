@@ -278,63 +278,75 @@ function balanceBlock(b) {
     <p class="balance__net">Förändring i dammen: <b>${b.changeM3 < 0 ? '−' : '+'}${fmtM3(Math.abs(b.changeM3))} m³</b></p>`;
 }
 
+/** The answer to "Räcker vattnet?", short enough to be the page's heading. */
+function pondAnswer(p) {
+  if (!Number.isFinite(p.daysLeft)) return 'Dammen sjunker inte just nu';
+  if (p.daysLeft > 90) return 'Räcker mer än tre månader';
+  if (p.daysLeft < 1) return 'Räcker mindre än ett dygn';
+  return `Räcker ungefär ${fmt0(Math.floor(p.daysLeft))} dygn`;
+}
+
 export function pond(s, ui) {
   const p = s.pond;
   const forecast = Number.isFinite(p.daysLeft) && p.daysLeft <= 90
-    ? `Om uttaget fortsätter som nu når dammen pumpens lägsta nivå omkring <b>${dateLong(p.emptyDate)}</b>. Snittet den senaste veckan är ${fmtM3(p.avgWithdrawal)} m³ per dygn.`
+    ? `Till omkring <b>${dateLong(p.emptyDate)}</b>, om ni tar lika mycket vatten som den senaste veckan (${fmtM3(p.avgWithdrawal)} m³ per dygn). Sedan når pumpen inte vattnet.`
     : p.avgWithdrawal > 0
-      ? `Med nuvarande uttag, ${fmtM3(p.avgWithdrawal)} m³ per dygn, räcker vattnet säsongen ut.`
+      ? `Med lika mycket uttag som den senaste veckan, ${fmtM3(p.avgWithdrawal)} m³ per dygn, räcker vattnet säsongen ut.`
       : 'Dammen har inte sjunkit den senaste veckan.';
 
   return `<div class="grid grid--two">
-    <section class="card card--span">
-      <header class="card__head"><h1>${esc(p.name)}</h1>${pill(p.status)}</header>
-      <div class="pondtop">
-        <div>
-          <p class="big">${fmtM3(p.usable)} <small>m³ användbart vatten</small></p>
-          <p class="card__line"><b>${fmt0(p.usableShare * 100)} %</b> av det pumpen kan nå. ${pondDaysText(p)}.</p>
-          <p class="card__line">${forecast}</p>
-          ${p.tickedM3 > 0 ? `<p class="hint">${fmtM3(p.tickedM3)} m³ avbockad bevattning är avdragen från senaste mätningen.</p>` : ''}
-        </div>
-        ${pondSection(p, s.config.pond)}
-      </div>
+    <section class="card card--span pondanswer">
+      <header class="card__head"><p class="eyebrow">${esc(p.name)}</p>${pill(p.status)}</header>
+      <h1 class="pondanswer__h">${pondAnswer(p)}</h1>
+      <p class="card__line">${forecast}</p>
+      ${pondSection(p, s.config.pond)}
+      <p class="card__line">Pumpen kan nå <b>${fmtM3(p.usable)} m³</b>, det är <b>${fmt0(p.usableShare * 100)} %</b> av vad den når när dammen är full.</p>
+      ${p.tickedM3 > 0 ? `<p class="hint">${fmtM3(p.tickedM3)} m³ avbockad bevattning är avdragen från senaste mätningen.</p>` : ''}
     </section>
 
     <section class="card card--span">
-      <header class="card__head"><h2>Nyckeltal</h2><span class="muted">${clock(p.latest.t)}, ${ago(p.latest.ageMin)}</span></header>
-      <div class="tiles">${p.metrics.map((m) => m.pending
-        ? `<div class="tile tile--pending"><span class="tile__label">${m.label}</span><b class="tile__value">–</b><span class="tile__normal">Givaren kommer senare</span></div>`
-        : `<div class="tile tile--${m.status}">
-            <span class="tile__label">${m.label}${m.status === 'warn' || m.status === 'bad' ? icon(m.status) : ''}</span>
-            <b class="tile__value">${m.value} <small>${m.unit}</small></b>
-            <span class="tile__normal">${m.normal}</span>
-          </div>`).join('')}</div>
-    </section>
-
-    <section class="card card--span">
-      <header class="card__head card__head--wrap"><h2>Mätvärden över tid</h2>
-        ${seg('pondRange', ui.pondRange, [['day', 'Dygn'], ['week', 'Vecka'], ['season', 'Säsong']])}</header>
-      ${seg('pondMetric', ui.pondMetric, Object.entries(POND_METRICS).map(([k, m]) => [k, m.label]))}
-      ${pondChart(s, ui)}
-    </section>
-
-    <section class="card">
-      <header class="card__head card__head--wrap"><h2>Vattenbalans</h2>
-        ${seg('balanceRange', ui.balanceRange, [['week', '7 dygn'], ['season', 'Säsong']])}</header>
-      ${balanceBlock(p.balance[ui.balanceRange])}
-      <p class="hint">Räknat ur nivåändringen, vädret och avbockade bevattningar. 1 mm på 1 ha är 10 m³.</p>
-    </section>
-
-    <section class="card">
-      <header class="card__head"><h2>Vattenkvalitet</h2></header>
+      <header class="card__head"><h2>Kan jag vattna med vattnet?</h2></header>
       <ul class="notes">${p.quality.map((q) => `<li class="note note--${q.status}">${icon(q.status)}<div><b>${esc(q.title)}</b><span>${esc(q.text)}</span></div></li>`).join('')}</ul>
-      <header class="card__head card__head--sub"><h2>Bojen</h2></header>
-      ${facts([
-        ['Boj', esc(p.buoyId)],
-        ['Senaste mätning', `${clock(p.latest.t)}, ${ago(p.latest.ageMin)}`],
-        ['Batteri', `${fmt0(p.latest.batt)} %`],
-      ])}
     </section>
+
+    <details class="behind behind--block card--span">
+      <summary>Visa mätvärden och diagram</summary>
+      <div class="grid grid--two">
+        <section class="card card--span">
+          <header class="card__head"><h2>Nyckeltal</h2><span class="muted">${clock(p.latest.t)}, ${ago(p.latest.ageMin)}</span></header>
+          <div class="tiles">${p.metrics.map((m) => m.pending
+            ? `<div class="tile tile--pending"><span class="tile__label">${m.label}</span><b class="tile__value">–</b><span class="tile__normal">Givaren kommer senare</span></div>`
+            : `<div class="tile tile--${m.status}">
+                <span class="tile__label">${m.label}${m.status === 'warn' || m.status === 'bad' ? icon(m.status) : ''}</span>
+                <b class="tile__value">${m.value} <small>${m.unit}</small></b>
+                <span class="tile__normal">${m.normal}</span>
+              </div>`).join('')}</div>
+        </section>
+
+        <section class="card card--span">
+          <header class="card__head card__head--wrap"><h2>Mätvärden över tid</h2>
+            ${seg('pondRange', ui.pondRange, [['day', 'Dygn'], ['week', 'Vecka'], ['season', 'Säsong']])}</header>
+          ${seg('pondMetric', ui.pondMetric, Object.entries(POND_METRICS).map(([k, m]) => [k, m.label]))}
+          ${pondChart(s, ui)}
+        </section>
+
+        <section class="card">
+          <header class="card__head card__head--wrap"><h2>Vattenbalans</h2>
+            ${seg('balanceRange', ui.balanceRange, [['week', '7 dygn'], ['season', 'Säsong']])}</header>
+          ${balanceBlock(p.balance[ui.balanceRange])}
+          <p class="hint">Räknat ur nivåändringen, vädret och avbockade bevattningar. 1 mm på 1 ha är 10 m³.</p>
+        </section>
+
+        <section class="card">
+          <header class="card__head"><h2>Bojen</h2></header>
+          ${facts([
+            ['Boj', esc(p.buoyId)],
+            ['Senaste mätning', `${clock(p.latest.t)}, ${ago(p.latest.ageMin)}`],
+            ['Batteri', `${fmt0(p.latest.batt)} %`],
+          ])}
+        </section>
+      </div>
+    </details>
   </div>`;
 }
 
