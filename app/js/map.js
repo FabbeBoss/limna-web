@@ -160,12 +160,22 @@ export const PHOTO = {
   credit: 'Bild: Esri, Maxar, Earthstar Geographics',
 };
 
+// Web Mercator, scaled so that a metre is a metre at the farm. The photo tiles are
+// Mercator too, so they stay square and line up however far the view zooms out;
+// a plain degrees-times-metres projection bent the Nordic view out of shape.
+const R = 6378137;
+const RAD = Math.PI / 180;
+const mercY = (lat) => R * Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2));
+
 export function projector(lat0, lon0) {
-  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180);
-  const ky = 110574;
+  const k = Math.cos(lat0 * RAD);
+  const y0 = mercY(lat0);
   return {
-    toXY: ([lat, lon]) => [(lon - lon0) * kx, -(lat - lat0) * ky],
-    toLatLon: ([x, y]) => [lat0 - y / ky, lon0 + x / kx],
+    toXY: ([lat, lon]) => [(lon - lon0) * RAD * R * k, -(mercY(lat) - y0) * k],
+    toLatLon: ([x, y]) => [
+      (2 * Math.atan(Math.exp((y0 - y / k) / R)) - Math.PI / 2) / RAD,
+      lon0 + x / (RAD * R * k),
+    ],
   };
 }
 
