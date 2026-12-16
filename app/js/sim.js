@@ -6,7 +6,8 @@
 // The same inputs always give the same data (seeded random numbers).
 
 import * as calc from './calc.js';
-import { CROPS, SOILS } from './crops.js';
+import { CROPS } from './crops.js';
+import { soilHydraulics } from './soil.js';
 import { SCENARIOS, SEASON_START, LATITUDE, FORECAST_DAYS, seasonShift, toReal } from './defaults.js';
 import { DAY_MS, dayNum, isoFromDayNum, localMidnight, dayOfYear, clamp } from './util.js';
 
@@ -101,7 +102,7 @@ function makeWeather(scn, startNum, todayNum, seed, shift) {
 // the advice, and irrigations show up as a sawtooth in the moisture curve.
 function makeField(field, weather, todayIdx, scn, seed) {
   const crop = CROPS[field.crop];
-  const soil = SOILS[field.soil];
+  const soil = soilHydraulics(field.soil);
   const sowIdx = dayNum(field.sowDate) - dayNum(weather[0].date);
   const firstIdx = clamp(sowIdx, 0, todayIdx);
   const stageAt = (i) => calc.cropStage(crop, i - sowIdx);

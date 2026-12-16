@@ -2,12 +2,18 @@
 // In production this is the farm's rows in the backend database.
 
 import { DEFAULT_CONFIG, DEFAULT_DEMO, SCENARIOS } from './defaults.js';
+import { normalizeSoil } from './soil.js';
 
 const KEY = 'limna.demo.v1';
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
+// Soil used to be a class name; now it is an object that says where it came from (soil.js).
+const withSoil = (fields) => fields.map((f) => ({ ...f, soil: normalizeSoil(f.soil) }));
+
 export function freshState() {
-  return { config: clone(DEFAULT_CONFIG), log: [], demo: clone(DEFAULT_DEMO) };
+  const config = clone(DEFAULT_CONFIG);
+  config.fields = withSoil(config.fields);
+  return { config, log: [], demo: clone(DEFAULT_DEMO) };
 }
 
 export function loadState() {
@@ -24,6 +30,7 @@ export function loadState() {
         const d = DEFAULT_CONFIG.fields.find((x) => x.id === f.id);
         return f.polygon || !d?.polygon ? f : { ...f, polygon: d.polygon };
       });
+      state.config.fields = withSoil(state.config.fields);
       state.log = Array.isArray(saved.log) ? saved.log : [];
       state.demo = { ...state.demo, ...saved.demo };
       if (!SCENARIOS[state.demo.scenario]) state.demo.scenario = DEFAULT_DEMO.scenario;

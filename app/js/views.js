@@ -6,6 +6,7 @@ import { SCENARIOS } from './defaults.js';
 import { icon, weatherIcon } from './icons.js';
 import { chartSlot } from './charts.js';
 import { farmMap } from './map.js';
+import { soilText } from './soil.js';
 import { symbolText, symbolIcon, localParts } from './weather.js';
 import { RAIN_HOLD_MM, EFFECTIVE_RAIN_MIN_MM } from './calc.js';
 import { HARD_WIND_MS } from './model.js';
@@ -276,26 +277,41 @@ function pondChart(s, ui) {
   });
 }
 
-/** pH from the buoy, the last six hours, like the pH panel in Grafana. Redrawn every minute. */
-function liveChartCard(live) {
-  const points = live.history.filter((r) => Number.isFinite(r.ph)).map((r) => ({ x: r.t, y: r.ph }));
-  const last = live.reading.ph;
+const LIVE_METRICS = {
+  ph: { label: 'pH', unit: '', digits: 2, fmt: fmt2 },
+  turb: { label: 'Grumlighet', unit: 'NTU', digits: 1, fmt: fmt1 },
+  orp: { label: 'Redox', unit: 'mV', digits: 0, fmt: fmt0 },
+  temp: { label: 'Temperatur', short: 'Temp.', unit: '°C', digits: 1, fmt: fmt1 },
+};
+
+/** One of the buoy's values over the last hours. Redrawn every minute. */
+function liveChartCard(live, ui) {
+  const m = LIVE_METRICS[ui.liveMetric];
+  const hours = Number(ui.liveRange);
+  const from = Date.now() - hours * 3600000;
+  const points = live.history
+    .filter((r) => r.t >= from && Number.isFinite(r[ui.liveMetric]))
+    .map((r) => ({ x: r.t, y: r[ui.liveMetric] }));
+  const last = live.reading[ui.liveMetric];
+  const lastText = Number.isFinite(last) ? `${m.fmt(last)} ${m.unit}`.trim() : 'saknas';
   const chart = points.length
-    ? chartSlot('live-ph', {
+    ? chartSlot('live', {
       height: 220,
-      unit: '',
-      digits: 2,
-      label: `pH i dammen de senaste sex timmarna, uppmätt av bojen. Senaste värde ${fmt2(last)}.`,
-      series: [{ name: 'pH', color: TEAL, points }],
-      xTicks: timeTicks(points, 'hours'),
+      unit: m.unit,
+      digits: m.digits,
+      label: `${m.label} i dammen de senaste ${hours} timmarna, uppmätt av bojen. Senaste värde ${lastText}.`,
+      series: [{ name: m.label, color: TEAL, points }],
+      xTicks: timeTicks(points, hours > 6 ? 'day' : 'hours'),
       xLabel: (x) => clock(x),
     })
-    : '<p class="muted">Bojen har inga pH-värden de senaste sex timmarna.</p>';
+    : `<p class="muted">Bojen har inte mätt ${m.label === 'pH' ? 'pH' : m.label.toLowerCase()} de senaste ${hours} timmarna.</p>`;
   return `<section class="card card--span">
-      <header class="card__head"><h2>pH, senaste 6 timmarna</h2>
-        <span class="livetag"><i aria-hidden="true"></i>Från bojen · uppdateras varje minut</span></header>
+      <header class="card__head card__head--wrap"><h2>Bojens mätningar</h2>
+        ${seg('liveRange', ui.liveRange, [['6', '6 timmar'], ['24', '24 timmar']])}</header>
+      ${seg('liveMetric', ui.liveMetric, Object.entries(LIVE_METRICS).map(([k, v]) => [k, v.short || v.label]))}
+      <p class="livetag"><i aria-hidden="true"></i>Från bojen${live.old ? '' : ' · uppdateras varje minut'}</p>
       ${chart}
-      <p class="hint">Medel per 2 minuter, samma data som Grafana. Senaste mätning ${clock(Date.parse(live.reading.t))}: pH ${fmt2(last)}.</p>
+      <p class="hint">Medel per 5 minuter. Senaste mätning ${clock(Date.parse(live.reading.t))}: ${lastText}.</p>
     </section>`;
 }
 
@@ -348,14 +364,14 @@ export function pond(s, ui) {
             ${m.live ? '<span class="tile__live">Från bojen</span>' : ''}
           </div>`).join('')}</div>
       ${p.live
-        ? `<p class="hint">pH, grumlighet och redox mäts av bojen${p.live.old ? `, senast ${clock(Date.parse(p.live.reading.t))}` : ''}. Nivå, volym, syre och temperatur är simulerade tills bojen har givare för dem.</p>`
+        ? `<p class="hint">pH, grumlighet, redox och temperatur mäts av bojen${p.live.old ? `, senast ${clock(Date.parse(p.live.reading.t))}` : ''}. Nivå, volym och syre är simulerade tills bojen har givare för dem.</p>`
         : ''}
     </section>
 
-    ${p.live ? liveChartCard(p.live) : ''}
+    ${p.live ? liveChartCard(p.live, ui) : ''}
 
     <section class="card card--span">
-      <header class="card__head card__head--wrap"><h2>Mätvärden över tid</h2>
+      <header class="card__head card__head--wrap"><h2>${p.live ? 'Simulerade värden över tid' : 'Mätvärden över tid'}</h2>
         ${seg('pondRange', ui.pondRange, [['day', 'Dygn'], ['week', 'Vecka'], ['season', 'Säsong']])}</header>
       ${seg('pondMetric', ui.pondMetric, Object.entries(POND_METRICS).map(([k, m]) => [k, m.label]))}
       ${pondChart(s, ui)}
@@ -396,14 +412,16 @@ export function fields(s, ui) {
   <div class="pagehead pagehead--sub"><h2>Fält för fält</h2></div>
   <div class="grid grid--two">${s.fields.map((f) => `<a class="card card--link fieldcard" href="#/aker/${f.id}">
     <header class="card__head"><h2>${esc(f.name)}</h2>${pill(f.status, f.statusText)}</header>
-    <p class="muted">${esc(f.cropName)}, ${f.stage.name.toLowerCase()} · ${fmt1(f.areaHa)} ha · ${esc(f.soilName.toLowerCase())}</p>
+    <p class="muted">${esc(f.cropName)}, ${f.stage.name.toLowerCase()} · ${fmt1(f.areaHa)} ha · ${esc(f.soilText.toLowerCase())}</p>
     <p class="big">${pct1(f.theta)} <small>% markfukt</small></p>
     ${moistureBar(f)}
     <div class="mbar__legend"><span>Vissnar ${pct1(f.thetaWp)} %</span><span>Torrgräns ${pct1(f.thetaDry)} %</span><span>Full ${pct1(f.thetaFc)} %</span></div>
     <p class="card__line"><b>${daysOkText(f)}</b> utan regn eller bevattning.</p>
     <p class="advice advice--${f.advice.kind}">${esc(f.advice.title)} ${icon('chevron', 'icon--end')}</p>
   </a>`).join('')}</div>
-  ${s.fields.length ? '' : '<p class="muted">Inga fält är inlagda. Lägg till fält under Inställningar.</p>'}`;
+  ${s.fields.length ? '' : '<p class="muted">Inga fält är inlagda.</p>'}
+  ${s.config.farm.areaHa == null || !s.fields.length ? `<a class="card card--link ob-invite" href="#/ny-gard">
+    <span><b>Visa din egen gård</b><span class="muted">Välj dina fält på satellitkartan och ange gröda och jord. Tar några minuter.</span></span>${icon('chevron', 'icon--end')}</a>` : ''}`;
 }
 
 function fieldChart(f, s) {
@@ -481,7 +499,7 @@ export function fieldDetail(s, id) {
   <div class="grid grid--two">
     <section class="card card--span">
       <header class="card__head"><h1>${esc(f.name)}</h1>${pill(f.status, f.statusText)}</header>
-      <p class="muted">${esc(f.cropName)} · ${fmt1(f.areaHa)} ha · ${esc(f.soilName.toLowerCase())}</p>
+      <p class="muted">${esc(f.cropName)} · ${fmt1(f.areaHa)} ha · ${esc(f.soilText.toLowerCase())}</p>
       <p class="big">${pct1(f.theta)} <small>% markfukt</small></p>
       ${moistureBar(f)}
       <div class="mbar__legend"><span>Vissnar ${pct1(f.thetaWp)} %</span><span>Torrgräns ${pct1(f.thetaDry)} %</span><span>Full ${pct1(f.thetaFc)} %</span></div>
@@ -501,7 +519,7 @@ export function fieldDetail(s, id) {
         ['Gröda', esc(f.cropName)],
         ['Utvecklingsstadium', `${f.stage.name}, dag ${fmt0(f.stage.day)} av ${fmt0(f.stage.seasonDays)}`],
         ['Sådd', dateShort(f.sowDate)],
-        ['Jordart', esc(f.soilName)],
+        ['Jordart', `${esc(f.soilText)}${f.soilOther ? `<br><span class="muted">Annan källa: ${esc(f.soilOther.text)}</span>` : ''}`],
         ['Areal', `${fmt1(f.areaHa)} ha`],
       ])}
     </section>
@@ -808,7 +826,7 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
   <div class="stack">
     <section class="card card--demo">
       <header class="card__head"><h2>Demoläge</h2><span class="tag">Simulerad data</span></header>
-      <p class="card__line">All data i appen är simulerad och spelas upp på ${dateLong(s.today)}. Välj ett läge att visa:</p>
+      <p class="card__line">${s.pond.live ? 'Utom bojens värden, märkta Från bojen, är all data i appen simulerad' : 'All data i appen är simulerad'} och spelas upp på ${dateLong(s.today)}. Välj ett läge att visa:</p>
       <div class="scenarios">${Object.entries(SCENARIOS).map(([id, scn]) => `<button type="button" class="scenario" data-action="scenario" data-value="${id}" aria-pressed="${id === demo.scenario}">
         <b>${scn.name}</b><span>${scn.desc}</span>
       </button>`).join('')}</div>
@@ -820,18 +838,27 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
     <section class="card">
       <header class="card__head"><h2>Server</h2>${apiPill(api)}</header>
       <p class="card__line">${api.status === 'online'
-        ? 'Appen hämtar bojens mätvärden från servern och sparar bevattningsloggen där, så att alla mobiler på gården ser samma sak.'
+        ? api.error
+          ? `${esc(api.error)} Bojens mätvärden visas, men bevattningsloggen sparas bara i den här webbläsaren.`
+          : api.hasKey
+            ? 'Appen hämtar bojens mätvärden från servern och sparar bevattningsloggen där, så att alla mobiler på gården ser samma sak.'
+            : 'Appen hämtar bojens mätvärden från servern. Utan nyckel sparas bevattningsloggen bara i den här webbläsaren.'
         : api.status === 'off'
           ? 'Ingen server är vald. Appen visar simulerade mätvärden och sparar bara i den här webbläsaren.'
           : `${esc(api.error || 'Ingen kontakt med servern än.')} Appen fortsätter med simulerade mätvärden och sparar i webbläsaren tills servern svarar.`}</p>
       <div class="form"><label class="fld"><span class="fld__label">Serverns adress</span>
         <span class="fld__in"><input type="url" inputmode="url" data-api-url value="${esc(api.url)}" placeholder="http://localhost:8000"></span>
-        <span class="fld__hint">Lämna tomt för att bara använda demon.</span></label></div>
+        <span class="fld__hint">Lämna tomt för att bara använda demon.</span></label>
+        <label class="fld"><span class="fld__label">Gårdens nyckel</span>
+        <span class="fld__in"><input type="password" autocomplete="off" data-api-key placeholder="${api.hasKey ? 'Sparad i den här webbläsaren' : ''}"></span>
+        <span class="fld__hint">Behövs bara för att spara bevattningsloggen på servern.</span></label></div>
     </section>
 
     <section class="card">
       <header class="card__head"><h2>Gård</h2></header>
       <div class="form">${text('Gårdens namn', 'farm.name', c.farm.name)}</div>
+      <a class="btn btn--primary ob-start" href="#/ny-gard">${icon('map')}Lägg in din gård steg för steg${icon('chevron')}</a>
+      <p class="hint">Hitta gården på satellitkartan, välj fälten ur Jordbruksverkets åkerblock och ange gröda, jord och damm.</p>
     </section>
 
     <section class="card">
@@ -854,7 +881,8 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
           ${num('Areal', `fields.${i}.areaHa`, f.areaHa, 'ha')}
           ${select('Gröda', `fields.${i}.crop`, f.crop, cropOptions)}
           ${text('Sådatum', `fields.${i}.sowDate`, f.sowDate, 'date')}
-          ${select('Jordart', `fields.${i}.soil`, f.soil, soilOptions)}
+          ${select('Jordart', `fields.${i}.soil`, f.soil.class, soilOptions)}
+          <p class="hint">${esc(soilText(f.soil))}.${f.soil.source === 'default' ? ' Välj rätt jordart när du vet.' : ''}</p>
           ${num('Förväntad skörd', `fields.${i}.yieldTHa`, f.yieldTHa, 'ton/ha')}
           ${text('Markfuktgivare', `fields.${i}.sensorId`, f.sensorId || '')}
         </div>

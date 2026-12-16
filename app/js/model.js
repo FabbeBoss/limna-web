@@ -7,6 +7,7 @@
 import * as calc from './calc.js';
 import { CROPS, SOILS, STAGE_NAMES } from './crops.js';
 import { simulate } from './sim.js';
+import { soilHydraulics, soilText, otherOpinion, normalizeSoil } from './soil.js';
 import { FORECAST_DAYS, OUTLOOK_DAYS, toReal } from './defaults.js';
 import {
   DAY_MS, addDays, localMidnight, clamp, fmt0, fmt1, fmt2, relDay, relNight,
@@ -155,7 +156,7 @@ function buildPond(config, sim, userLog, today, now, live) {
     status,
     balance: { week: addUp(lastWeek, soFarToday), season: addUp(season, soFarToday) },
     series,
-    quality: [...waterQuality(latest, dayMinDo, th), ...liveQuality(real)],
+    quality: [...waterQuality({ ...latest, temp: waterTemp(latest, real) }, dayMinDo, th), ...liveQuality(real)],
     metrics: pondMetrics(latest, level, volume, fullVolume, pond, th, real),
     live: real,
   };
@@ -164,8 +165,8 @@ function buildPond(config, sim, userLog, today, now, live) {
 // --- The buoy's real readings, from the API --------------------------------
 //
 // The buoy has measured pH, ORP and turbidity since the sensor change on
-// 2026-11-23, but not the water level or oxygen. Those stay simulated in the
-// demo until a level sensor is fitted. The limits below are the buoy chain's
+// 2026-11-23, and the water temperature, but not the water level or oxygen. Those
+// stay simulated in the demo until a level sensor is fitted. The limits below are the buoy chain's
 // starting points (alarm_limits in laptop/poller.py), to be set with the farmer
 // for the real pond; only the battery limit is decided.
 
@@ -175,18 +176,23 @@ export const LIVE_LIMITS = {
   battLowV: 12.4,      // volt, the same as the alarm rule in Grafana
   tempDiffC: 0.8,      // the two thermometers disagree more than their datasheets allow
   oldMin: 30,          // a reading older than this is shown as old
+  goneMin: 24 * 60,    // and older than this it says nothing about today: the demo takes over
 };
 
 function liveBuoy(live, now) {
   const r = live?.reading;
   if (!r) return null;
   const ageMin = Math.max(0, (now - Date.parse(r.t)) / 60000);
+  if (ageMin > LIVE_LIMITS.goneMin) return null;
   // History as plain numbers for the chart: time in ms, the buoy's own field names.
   const history = (live.history || [])
     .map((row) => ({ ...row, t: Date.parse(row.t) }))
     .filter((row) => Number.isFinite(row.t));
   return { reading: r, ageMin, old: ageMin > LIVE_LIMITS.oldMin, history };
 }
+
+/** The buoy's own water temperature when there is one, otherwise the demo's. */
+const waterTemp = (latest, real) => (Number.isFinite(real?.reading.temp) ? real.reading.temp : latest.temp);
 
 function liveQuality(real) {
   if (!real) return [];
@@ -218,6 +224,7 @@ function liveQuality(real) {
 
 function pondMetrics(latest, level, volume, fullVolume, pond, th, real = null) {
   const low = pond.hMin + th.levelMarginM;
+  const temp = waterTemp(latest, real);
   return [
     {
       key: 'lvl', label: 'Vattennivå', value: fmt2(level), unit: 'm',
@@ -235,9 +242,9 @@ function pondMetrics(latest, level, volume, fullVolume, pond, th, real = null) {
       status: latest.do < th.doCritical ? 'bad' : latest.do < th.doLow ? 'warn' : 'ok',
     },
     {
-      key: 'temp', label: 'Temperatur', value: fmt1(latest.temp), unit: '°C',
+      key: 'temp', label: 'Temperatur', value: fmt1(temp), unit: '°C', live: Number.isFinite(real?.reading.temp),
       normal: `Normalt under ${WARM_WATER_C} °C`,
-      status: latest.temp >= WARM_WATER_C ? 'warn' : 'ok',
+      status: temp >= WARM_WATER_C ? 'warn' : 'ok',
     },
     ...liveMetrics(real),
   ];
@@ -310,7 +317,7 @@ function waterQuality(latest, dayMinDo, th) {
 
 function buildField(field, config, sim, forecast, userLog, today) {
   const crop = CROPS[field.crop];
-  const soil = SOILS[field.soil];
+  const soil = soilHydraulics(field.soil);
   const { pump, prices } = config;
   const daysSinceSowing = Math.round((localMidnight(today) - localMidnight(field.sowDate)) / DAY_MS);
   const stage = calc.cropStage(crop, daysSinceSowing);
@@ -377,6 +384,9 @@ function buildField(field, config, sim, forecast, userLog, today) {
     cropId: field.crop,
     cropName: crop.name,
     soilName: soil.name,
+    soilText: soilText(field.soil),
+    soilSource: normalizeSoil(field.soil).source,
+    soilOther: otherOpinion(field.soil),
     sowDate: field.sowDate,
     sensorId: field.sensorId,
     stage: { name: STAGE_NAMES[stage.index], index: stage.index, day: stage.day, seasonDays: stage.seasonDays },

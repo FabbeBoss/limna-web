@@ -4,20 +4,28 @@
 // Everything here is optional. When no API answers, the app works exactly as the
 // demo always has: readings from the simulator, the log in the browser.
 //
-// Address: http://localhost:8000 when the app itself runs on localhost, none on
-// limna.se (there is no public API yet). Settings can change it; the choice is
-// kept in this browser.
+// Address: http://localhost:8000 when the app itself runs on localhost and
+// https://api.limna.se on limna.se. Settings can change it; the choice is kept in
+// this browser.
+//
+// Anyone may read the buoy. The farm and its log need a key, typed in under
+// Settings. Without one the log stays in this browser, so visitors to the demo
+// never see or change each other's.
 
 const URL_KEY = 'limna.api.url';
+const KEY_KEY = 'limna.api.key';
 const TIMEOUT_MS = 5000;
 const BUOY_EVERY_MS = 60000;   // the buoy sends about once a minute
 const RETRY_MS = 30000;        // without an answer, try again at most this often
-export const HISTORY_HOURS = 6;   // like Grafana's dashboard (now-6h)
-const HISTORY_EVERY = '2m';       // means over 2 minutes: smooth, but a new point shows within minutes
+export const HISTORY_HOURS = 24;
+const HISTORY_EVERY = '5m';       // means over 5 minutes: smooth, but a new point shows within minutes
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
+const isPublic = ['limna.se', 'www.limna.se'].includes(location.hostname);
+
 let base = readUrl();
+let key = readKey();
 let status = base ? 'unknown' : 'off';   // off | unknown | online | offline
 let lastError = '';
 let buoy = null;                         // { buoyId, reading, history, fetchedAt }
@@ -34,11 +42,31 @@ function readUrl() {
   } catch {
     // Blocked storage: use the default.
   }
+  if (isPublic) return 'https://api.limna.se';
   return isLocal ? 'http://localhost:8000' : '';
 }
 
+function readKey() {
+  try {
+    return localStorage.getItem(KEY_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Change the key to the farm ('' = look only). */
+export function setApiKey(value) {
+  key = value.trim();
+  lastError = '';
+  try {
+    localStorage.setItem(KEY_KEY, key);
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
 export function apiState() {
-  return { url: base, status, error: lastError, buoy };
+  return { url: base, status, error: lastError, buoy, hasKey: Boolean(key) };
 }
 
 /** Change the address ('' turns the API off). */
@@ -64,16 +92,19 @@ async function call(path, options = {}) {
   try {
     const res = await fetch(`${base}${path}`, {
       ...options,
-      headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: {
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(path.startsWith('/api/farms/') ? { Authorization: `Bearer ${key}` } : {}),
+      },
       signal: controller.signal,
     });
     if (res.status >= 500) throw new Error(`Servern svarade ${res.status}.`);
     status = 'online';
-    lastError = '';
+    if (path.startsWith('/api/farms/')) lastError = '';   // a buoy reading must not hide a wrong key
     if (res.status === 404) return { notFound: true };
     if (!res.ok) {
       // The server is there but refused this one (bad data): not an outage.
-      const err = new Error(`Servern tog inte emot det (${res.status}).`);
+      const err = new Error(res.status === 401 ? 'Nyckeln är fel.' : `Servern tog inte emot det (${res.status}).`);
       err.refused = true;
       lastError = err.message;
       throw err;
@@ -90,6 +121,13 @@ async function call(path, options = {}) {
   }
 }
 
+// --- Field blocks ------------------------------------------------------------
+
+/** Jordbruksverket's field blocks around a point, through the server (the source has no CORS). */
+export function fetchBlocks(lat, lon, radius) {
+  return call(`/api/blocks?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&radius=${Math.round(radius)}`);
+}
+
 // --- The buoy --------------------------------------------------------------
 
 /** Fetch the buoy's latest reading now and then every minute. Calls onChange when it changes. */
@@ -104,7 +142,6 @@ export function startBuoy(buoyId, onChange, { now = false } = {}) {
     try {
       const id = encodeURIComponent(buoyId);
       const r = await call(`/api/buoys/${id}/latest`);
-      // The same window as Grafana's dashboard: the last 6 hours, averaged over short windows.
       const h = await call(`/api/buoys/${id}/readings?hours=${HISTORY_HOURS}&every=${HISTORY_EVERY}`);
       buoy = {
         buoyId,
@@ -134,7 +171,7 @@ export function startBuoy(buoyId, onChange, { now = false } = {}) {
  * Returns the merged log, or null when the server could not be reached.
  */
 export async function syncLog(config, log) {
-  if (!base) return null;
+  if (!base || !key) return null;
   const farmId = encodeURIComponent(config.farm.id);
   try {
     // The farm as set up in this browser goes first, so the server knows every field
@@ -161,7 +198,7 @@ export async function syncLog(config, log) {
  * known before an irrigation on it arrives. Fire and forget: the app never waits.
  */
 export function pushChanges(config, oldLog, newLog, configChanged) {
-  if (!base) return;
+  if (!base || !key) return;
   const farmId = encodeURIComponent(config.farm.id);
   const before = new Set(oldLog.map((e) => e.id));
   const after = new Set(newLog.map((e) => e.id));

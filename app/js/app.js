@@ -5,11 +5,13 @@ import { buildSnapshot } from './model.js';
 import { loadState, saveState, freshState } from './store.js';
 import { realToday, toSeason } from './defaults.js';
 import { CROPS } from './crops.js';
+import { chooseSoil } from './soil.js';
 import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
 import { weatherState, refreshWeather, dailySummary } from './weather.js';
-import { apiState, startBuoy, syncLog, pushChanges, setApiUrl } from './api.js';
+import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks } from './api.js';
+import * as onboard from './onboard.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
 import * as views from './views.js';
@@ -21,7 +23,7 @@ const copy = (x) => JSON.parse(JSON.stringify(x));
 let sent = { log: copy(state.log), config: JSON.stringify(state.config) };
 
 // Choices that only affect what is shown, not the farm's data.
-const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi' };
+const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi', liveMetric: 'ph', liveRange: '6' };
 
 const NAV = [
   { route: 'oversikt', label: 'Översikt', icon: 'home' },
@@ -37,9 +39,12 @@ const NAV = [
 /** The demo runs on the real date and clock; the simulation makes it play like midsummer. */
 const demoNow = () => Date.now();
 
+// Pages reached from a button, not from the menu.
+const HIDDEN = { 'ny-gard': 'Lägg in din gård' };
+
 function currentRoute() {
   const [route, param] = location.hash.replace(/^#\/?/, '').split('/');
-  return { route: NAV.some((n) => n.route === route) ? route : 'oversikt', param };
+  return { route: NAV.some((n) => n.route === route) || HIDDEN[route] ? route : 'oversikt', param };
 }
 
 function renderShell(snapshot, route) {
@@ -93,6 +98,7 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'vader') html = weatherView(snapshot);
   else if (route === 'larm') html = views.alarms(snapshot);
   else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState());
+  else if (route === 'ny-gard') html = onboard.view();
   else html = views.overview(snapshot);
   view.innerHTML = html;
   view.dataset.route = route;
@@ -102,10 +108,10 @@ function render({ keepScroll = true } = {}) {
     if (openDetails.includes(el.textContent)) el.parentElement.open = true;
   });
   mountCharts(view);
-  mountMap(view, selectOnMap);
+  mountMap(view, route === 'ny-gard' ? onboard.onMapTap : selectOnMap);
   if (keepScroll) window.scrollTo(0, scroll);
   else window.scrollTo(0, 0);
-  document.title = `${NAV.find((n) => n.route === route).label} · LIMNA`;
+  document.title = `${NAV.find((n) => n.route === route)?.label ?? HIDDEN[route]} · LIMNA`;
 }
 
 /** Tapping a field or the pond on the map shows it underneath. Tapping it again, or the ground, clears it. */
@@ -162,7 +168,9 @@ function onSettingChange(input) {
     value = value.trim();
     if (!value && /name$/.test(path)) return render();
   }
-  setPath(state.config, path, value);
+  const soilPick = path.match(/^fields\.(\d+)\.soil$/);
+  if (soilPick) state.config.fields[+soilPick[1]].soil = chooseSoil(state.config.fields[+soilPick[1]].soil, value);
+  else setPath(state.config, path, value);
 
   // Keep the pond geometry possible, and give a new crop its usual yield.
   const pond = state.config.pond;
@@ -215,6 +223,11 @@ function saveLog() {
 }
 
 document.addEventListener('submit', (ev) => {
+  if (ev.target.dataset.form === 'ob-search') {
+    ev.preventDefault();
+    onboard.onSubmit();
+    return;
+  }
   if (ev.target.dataset.form !== 'log') return;
   ev.preventDefault();
   saveLog();
@@ -222,6 +235,7 @@ document.addEventListener('submit', (ev) => {
 
 document.addEventListener('input', (ev) => {
   if (ev.target.dataset.log) onLogInput(ev.target);
+  if (ev.target.dataset.ob) onboard.onInput(ev.target);
 });
 
 // --- Events ----------------------------------------------------------------
@@ -230,6 +244,10 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
   if (!el) return;
   const action = el.dataset.action;
+  if (action.startsWith('ob-')) {
+    onboard.onAction(el);
+    return;
+  }
 
   if (action === 'log-open') {
     // Start with the fields the plan wanted tonight ticked, if any.
@@ -288,7 +306,7 @@ document.addEventListener('click', (ev) => {
       areaHa: 2,
       crop: 'potatis',
       sowDate: '2026-05-01', // in the demo season's frame, like DEFAULT_CONFIG
-      soil: 'lattlera',
+      soil: { class: 'lattlera', source: 'default' },
       yieldTHa: CROPS.potatis.yieldTHa,
       sensorId: '',
     });
@@ -310,6 +328,11 @@ document.addEventListener('change', (ev) => {
     connect();
     return;
   }
+  if ('apiKey' in el.dataset) {
+    setApiKey(el.value);
+    connect();
+    return;
+  }
   if (el.dataset.log) {
     onLogInput(el);
     if (el.dataset.log !== 'date') render(); // the volume line follows the fields and the dose
@@ -327,7 +350,7 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     mountCharts(document.getElementById('view'));
-    mountMap(document.getElementById('view'), selectOnMap);
+    mountMap(document.getElementById('view'), currentRoute().route === 'ny-gard' ? onboard.onMapTap : selectOnMap);
   }, 150);
 });
 
@@ -338,6 +361,8 @@ setInterval(() => {
   if (active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) return;
   render();
 }, 60000);
+
+onboard.setupOnboard({ render: () => render(), state: () => state, save: commit, fetchBlocks });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
