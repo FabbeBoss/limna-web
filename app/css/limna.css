@@ -29,7 +29,7 @@
   --line-strong: rgba(29, 71, 67, 0.42);
   --ink: #1d4743;
   --ink-2: #2d5955;
-  --muted: #5e7774;
+  --muted: #4f6966;
 
   --brand: #1d4743;
   --brand-deep: #163a37;
@@ -212,7 +212,7 @@ small { font-weight: 500; }
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--muted);
   border-top: 2px solid transparent;
@@ -221,6 +221,8 @@ small { font-weight: 500; }
 .nav__item .icon { width: 24px; height: 24px; }
 .nav__item[aria-current] { color: var(--ink); font-weight: 600; border-top-color: var(--ink); }
 .nav__item--extra { display: none; }
+/* The smallest phones keep the old size so that "Bevattning" fits. */
+@media (max-width: 359px) { .nav__item { font-size: 0.72rem; } }
 
 /* --- Layout ---------------------------------------------------------------- */
 
