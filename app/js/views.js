@@ -11,7 +11,7 @@ import { symbolText, symbolIcon, localParts } from './weather.js';
 import { RAIN_HOLD_MM, EFFECTIVE_RAIN_MIN_MM } from './calc.js';
 import { HARD_WIND_MS } from './model.js';
 import {
-  DAY_MS, localMidnight, fmt0, fmt1, fmt2, fmtKr, fmtM3, fmtHours, weekdayShort,
+  DAY_MS, dayNum, localMidnight, fmt0, fmt1, fmt2, fmtKr, fmtM3, fmtHours, weekdayShort,
   dateShort, dateLong, relNight, clock, ago, weekday, listAnd, escapeHtml as esc,
 } from './util.js';
 
@@ -69,7 +69,7 @@ const facts = (rows) =>
 
 // --- Översikt --------------------------------------------------------------
 
-export function overview(s) {
+export function overview(s, farmDays = null) {
   // One question: do I water tonight, and where? The answer and one button come first;
   // everything else is a single line that leads on, and colour only where something needs doing.
   const { pond: p, plan, headline: h } = s;
@@ -124,7 +124,7 @@ export function overview(s) {
   const glance = `<ul class="glance">
     ${glanceRow('#/damm', p.status, 'Dammen', pondGlance(p))}
     ${glanceRow('#/aker', worst(s.fields.map((f) => f.status)), 'Fälten', fieldsGlance(s.fields))}
-    ${glanceRow('#/vader', 'ok', 'Väder', weatherGlance(s.weather.forecast))}
+    ${glanceRow('#/vader', 'ok', 'Väder', farmDays?.length ? `${weatherGlance(farmDays, s.today)}, vid gården` : `Demo: ${weatherGlance(s.weather.forecast, s.today)}`)}
   </ul>`;
 
   return `<div class="home">${alarms}${answer}${glance}</div>`;
@@ -154,13 +154,15 @@ function fieldsGlance(fields) {
   return parts.length ? parts.join(', ') : 'Alla har vatten';
 }
 
-function weatherGlance(forecast) {
-  const i = forecast.findIndex((w) => w.rain >= 1);
-  if (i < 0) return 'Inget regn i sikte';
-  const mm = `${fmt0(forecast[i].rain)} mm`;
-  if (i === 0) return `Regn i dag, ${mm}`;
-  if (i === 1) return `Regn i morgon, ${mm}`;
-  return `Regn på ${weekday(forecast[i].date)}, ${mm}`;
+/** The first day with rain, from SMHI's days for the farm or the demo's. Days are counted from today's date. */
+function weatherGlance(forecast, today) {
+  const day = forecast.find((w) => w.rain >= 1);
+  if (!day) return 'Inget regn i sikte';
+  const mm = `${fmt0(day.rain)} mm`;
+  const ahead = dayNum(day.date) - dayNum(today);
+  if (ahead <= 0) return `Regn i dag, ${mm}`;
+  if (ahead === 1) return `Regn i morgon, ${mm}`;
+  return `Regn på ${weekday(day.date)}, ${mm}`;
 }
 
 function fieldsPill(fields) {
@@ -1028,10 +1030,13 @@ function hourStrip(points, now) {
   <p class="hint">Översta raden är klockslaget, sedan temperatur, regn i mm och vind i m/s.</p>`;
 }
 
-export function weather(s, ui, wx, now, days) {
+export function weather(s, ui, wx, now, days, place = null) {
   const source = seg('wxSource', ui.wxSource, [['smhi', 'Prognos från SMHI'], ['demo', 'Demons väder']]);
+  const loc = s.farm.location;
+  const coords = loc ? `${fmt2(loc.lat)}° N ${fmt2(loc.lon)}° Ö` : '';
+  const where = place ? `nära ${esc(place.name)}${place.municipality ? `, ${esc(place.municipality)}` : ''}` : coords;
   const head = `<div class="pagehead"><h1>Väder</h1></div>
-    <p class="wxplace">${icon('map')}<span>${esc(s.farm.name)}${s.farm.location ? `, ${fmt2(s.farm.location.lat)}° N ${fmt2(s.farm.location.lon)}° Ö` : ''}</span></p>
+    <p class="wxplace"${place && coords ? ` title="${coords}"` : ''}>${icon('map')}<span>${esc(s.farm.name)}${where ? ` · ${where}` : ''}</span></p>
     ${source}`;
 
   if (ui.wxSource === 'demo') {
@@ -1040,6 +1045,20 @@ export function weather(s, ui, wx, now, days) {
       <p class="wxnote">${icon('clock')}<span>Simulerat sommarväder för de kommande ${days.length} dygnen, så att demon fungerar även på vintern. Det är det här vädret som råden i demon bygger på.</span></p>
       <section class="card"><header class="card__head"><h2>För bevattningen</h2></header>${noteList(weatherNotes(days, s.today))}</section>
       <section class="card"><header class="card__head"><h2>Sju dygn</h2></header>${dayList(days, s.today, { probability: false })}</section>
+    </div>`;
+  }
+
+  if (wx.status === 'noplace') {
+    return `${head}<div class="stack wxstack">
+      <p class="wxnote is-warn">${icon('map')}<span><b>Gården har ingen plats än.</b> Prognosen hämtas för platsen där gården ligger.</span></p>
+      <a class="btn btn--primary" href="#/ny-gard">${icon('map')}Lägg in din gård</a>
+    </div>`;
+  }
+
+  if (wx.status === 'outside') {
+    return `${head}<div class="stack wxstack">
+      <p class="wxnote is-warn">${icon('nosignal')}<span><b>${esc(wx.error)}</b> Visa demons väder så länge, eller flytta gårdens plats i guiden.</span></p>
+      <a class="btn btn--ghost" href="#/ny-gard">${icon('map')}Ändra gårdens plats</a>
     </div>`;
   }
 
