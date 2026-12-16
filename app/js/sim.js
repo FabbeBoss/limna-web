@@ -6,8 +6,9 @@
 // The same inputs always give the same data (seeded random numbers).
 
 import * as calc from './calc.js';
-import { CROPS, SOILS } from './crops.js';
-import { SCENARIOS, SEASON_START, LATITUDE, FORECAST_DAYS } from './defaults.js';
+import { CROPS } from './crops.js';
+import { soilHydraulics } from './soil.js';
+import { SCENARIOS, SEASON_START, LATITUDE, FORECAST_DAYS, seasonShift, toReal } from './defaults.js';
 import { DAY_MS, dayNum, isoFromDayNum, localMidnight, dayOfYear, clamp } from './util.js';
 
 // --- Seeded randomness -----------------------------------------------------
@@ -58,14 +59,15 @@ export function et0Hargreaves(tMin, tMax, latitudeDeg, doy) {
   return Math.max(0, 0.0023 * 0.408 * ra * (tMean + 17.8) * Math.sqrt(Math.max(0, tMax - tMin)));
 }
 
-function makeWeather(scn, startNum, todayNum, seed) {
+function makeWeather(scn, startNum, todayNum, seed, shift) {
   const r = rng(`${seed}/weather`);
   const days = [];
   let anomaly = 0;
   let wet = false;
   for (let n = startNum; n <= todayNum + FORECAST_DAYS; n++) {
     const date = isoFromDayNum(n);
-    const doy = dayOfYear(date);
+    // The climate is the demo season's, so the real date can be any time of year.
+    const doy = dayOfYear(isoFromDayNum(n - shift));
     const climate = 8.5 + 9.5 * Math.sin((2 * Math.PI * (doy - 115)) / 365);
     anomaly = 0.7 * anomaly + gauss(r) * 1.6;
     wet = r() < (wet ? 0.55 : 0.27);
@@ -100,7 +102,7 @@ function makeWeather(scn, startNum, todayNum, seed) {
 // the advice, and irrigations show up as a sawtooth in the moisture curve.
 function makeField(field, weather, todayIdx, scn, seed) {
   const crop = CROPS[field.crop];
-  const soil = SOILS[field.soil];
+  const soil = soilHydraulics(field.soil);
   const sowIdx = dayNum(field.sowDate) - dayNum(weather[0].date);
   const firstIdx = clamp(sowIdx, 0, todayIdx);
   const stageAt = (i) => calc.cropStage(crop, i - sowIdx);
@@ -280,11 +282,12 @@ function makePrices(seed, todayNum) {
 export function simulate(config, demo, today, now) {
   const scn = SCENARIOS[demo.scenario] || SCENARIOS.torr;
   const seed = `${config.farm.id}/${demo.scenario}`;
-  const startNum = dayNum(SEASON_START);
+  const shift = seasonShift(today);
+  const startNum = dayNum(toReal(SEASON_START, today));
   const todayNum = dayNum(today);
   const todayIdx = todayNum - startNum;
 
-  const weather = makeWeather(scn, startNum, todayNum, seed);
+  const weather = makeWeather(scn, startNum, todayNum, seed, shift);
 
   const soil = {};
   const irrigationLog = [];
