@@ -17,9 +17,18 @@ export function freshState() {
 }
 
 export function loadState() {
+  try {
+    return fromSaved(JSON.parse(localStorage.getItem(KEY) || 'null'));
+  } catch {
+    // Private browsing or a broken entry: start from the demo farm.
+    return freshState();
+  }
+}
+
+/** A saved state (from this browser or the server) with everything a later version added. */
+export function fromSaved(saved) {
   const state = freshState();
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && saved.config && Array.isArray(saved.config.fields)) {
       // Settings added in a later version get their default value.
       for (const key of ['farm', 'pond', 'pump', 'prices', 'thresholds']) {
@@ -34,6 +43,7 @@ export function loadState() {
       state.log = Array.isArray(saved.log) ? saved.log : [];
       state.demo = { ...state.demo, ...saved.demo };
       if (!SCENARIOS[state.demo.scenario]) state.demo.scenario = DEFAULT_DEMO.scenario;
+      if (saved.account) state.account = saved.account;
     }
   } catch {
     // Private browsing or a broken entry: start from the demo farm.

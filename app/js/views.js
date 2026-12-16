@@ -817,13 +817,38 @@ function apiPill(api) {
   return pill('warn', 'Ingen kontakt');
 }
 
-export function settings(s, demo, api = { status: 'off', url: '' }) {
+function accountCard(api, login) {
+  const acc = api.account;
+  if (acc) {
+    return `<section class="card" id="konto">
+      <header class="card__head"><h2>Konto</h2>${pill('ok', 'Inloggad')}</header>
+      <p class="card__line">Inloggad som <b>${esc(acc.email)}</b>. Gården sparas på servern, så alla som loggar in på kontot ser samma sak.
+        ${acc.buoys.length ? `Boj: <b>${acc.buoys.map(esc).join(', ')}</b>.` : 'Ingen boj är kopplad till kontot än.'}</p>
+      <button type="button" class="btn btn--ghost" data-action="logout">Logga ut</button>
+    </section>`;
+  }
+  return `<section class="card" id="konto">
+    <header class="card__head"><h2>Logga in</h2></header>
+    <p class="card__line">Med ett konto ser du din gård och bojens riktiga mätvärden. Utan inloggning visar appen en demo med simulerade värden.</p>
+    <form class="form" data-form="login">
+      <label class="fld"><span class="fld__label">E-post</span>
+        <span class="fld__in"><input type="email" name="email" autocomplete="username" inputmode="email" required></span></label>
+      <label class="fld"><span class="fld__label">Lösenord</span>
+        <span class="fld__in"><input type="password" name="password" autocomplete="current-password" required></span></label>
+      ${login.message ? `<p class="card__line" role="alert"><b>${esc(login.message)}</b></p>` : ''}
+      <button type="submit" class="btn btn--primary"${login.busy ? ' disabled' : ''}>${login.busy ? 'Loggar in…' : 'Logga in'}</button>
+    </form>
+  </section>`;
+}
+
+export function settings(s, demo, api = { status: 'off', url: '' }, login = { busy: false, message: '' }) {
   const c = s.config;
   const cropOptions = Object.entries(CROPS).map(([id, crop]) => [id, crop.name]);
   const soilOptions = Object.entries(SOILS).map(([id, soil]) => [id, soil.name]);
 
   return `<div class="pagehead"><h1>Inställningar</h1></div>
   <div class="stack">
+    ${accountCard(api, login)}
     <section class="card card--demo">
       <header class="card__head"><h2>Demoläge</h2><span class="tag">Simulerad data</span></header>
       <p class="card__line">${s.pond.live ? 'Utom bojens värden, märkta Från bojen, är all data i appen simulerad' : 'All data i appen är simulerad'} och spelas upp på ${dateLong(s.today)}. Välj ett läge att visa:</p>
@@ -842,16 +867,18 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
           ? `${esc(api.error)} Bojens mätvärden visas, men bevattningsloggen sparas bara i den här webbläsaren.`
           : api.hasKey
             ? 'Appen hämtar bojens mätvärden från servern och sparar bevattningsloggen där, så att alla mobiler på gården ser samma sak.'
-            : 'Appen hämtar bojens mätvärden från servern. Utan nyckel sparas bevattningsloggen bara i den här webbläsaren.'
+            : api.buoyLocked
+              ? 'Servern svarar. Logga in för att se bojens mätvärden och spara gården där.'
+              : 'Appen hämtar bojens mätvärden från servern. Utan inloggning sparas bevattningsloggen bara i den här webbläsaren.'
         : api.status === 'off'
           ? 'Ingen server är vald. Appen visar simulerade mätvärden och sparar bara i den här webbläsaren.'
           : `${esc(api.error || 'Ingen kontakt med servern än.')} Appen fortsätter med simulerade mätvärden och sparar i webbläsaren tills servern svarar.`}</p>
       <div class="form"><label class="fld"><span class="fld__label">Serverns adress</span>
         <span class="fld__in"><input type="url" inputmode="url" data-api-url value="${esc(api.url)}" placeholder="http://localhost:8000"></span>
         <span class="fld__hint">Lämna tomt för att bara använda demon.</span></label>
-        <label class="fld"><span class="fld__label">Gårdens nyckel</span>
-        <span class="fld__in"><input type="password" autocomplete="off" data-api-key placeholder="${api.hasKey ? 'Sparad i den här webbläsaren' : ''}"></span>
-        <span class="fld__hint">Behövs bara för att spara bevattningsloggen på servern.</span></label></div>
+        <label class="fld"><span class="fld__label">Utvecklarnyckel</span>
+        <span class="fld__in"><input type="password" autocomplete="off" data-api-key placeholder="${api.hasKey && !api.account ? 'Sparad i den här webbläsaren' : ''}"></span>
+        <span class="fld__hint">Bara för oss som bygger LIMNA. Vanliga användare loggar in under Konto.</span></label></div>
     </section>
 
     <section class="card">

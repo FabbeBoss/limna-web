@@ -2,7 +2,7 @@
 // from one snapshot each time something changes.
 
 import { buildSnapshot } from './model.js';
-import { loadState, saveState, freshState } from './store.js';
+import { loadState, saveState, freshState, fromSaved } from './store.js';
 import { realToday, toSeason } from './defaults.js';
 import { CROPS } from './crops.js';
 import { chooseSoil } from './soil.js';
@@ -10,7 +10,7 @@ import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
 import { weatherState, refreshWeather, dailySummary } from './weather.js';
-import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks } from './api.js';
+import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, logout, account, fetchFarm, saveFarm } from './api.js';
 import * as onboard from './onboard.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
@@ -97,7 +97,7 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);
   else if (route === 'vader') html = weatherView(snapshot);
   else if (route === 'larm') html = views.alarms(snapshot);
-  else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState());
+  else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState(), loginState());
   else if (route === 'ny-gard') html = onboard.view();
   else html = views.overview(snapshot);
   view.innerHTML = html;
@@ -223,6 +223,11 @@ function saveLog() {
 }
 
 document.addEventListener('submit', (ev) => {
+  if (ev.target.dataset.form === 'login') {
+    ev.preventDefault();
+    onLogin(ev.target);
+    return;
+  }
   if (ev.target.dataset.form === 'ob-search') {
     ev.preventDefault();
     onboard.onSubmit();
@@ -293,6 +298,12 @@ document.addEventListener('click', (ev) => {
   } else if (action === 'scenario') {
     state.demo.scenario = el.dataset.value;
     state.log = []; // ticked-off irrigations belong to the scenario they were made in
+    commit();
+  } else if (action === 'logout') {
+    onLogout();
+  } else if (action === 'reset' && state.account) {
+    // The farm belongs to the account: only the demo's display choices go back.
+    state.demo = freshState().demo;
     commit();
   } else if (action === 'reset') {
     if (confirm('Återställa demon? Gården, fälten och avbockade bevattningar går tillbaka till utgångsläget.')) {
@@ -377,6 +388,12 @@ let syncing = false;
 let synced = false;
 
 function onApi() {
+  // The login ran out on the server: this browser goes back to the demo.
+  if (state.account && !account()) {
+    loginMsg = 'Inloggningen har gått ut. Logga in igen.';
+    leaveAccount();
+    return;
+  }
   // The server came back after being away: bring the log up to date without a reload.
   const online = apiState().status === 'online';
   if (!online) synced = false;          // anything done from now on must be sent when it returns
@@ -408,6 +425,79 @@ async function syncNow() {
     syncing = false;
   }
 }
+
+// --- Login -------------------------------------------------------------------
+// An account opens one farm on the server and the buoys linked to it. The demo
+// this browser had before is kept aside and comes back at logout.
+
+const BEFORE_LOGIN = 'limna.demo.beforeLogin';
+let loginMsg = '';
+let loggingIn = false;
+
+async function onLogin(form) {
+  if (loggingIn) return;
+  const email = form.querySelector('[name=email]').value.trim();
+  const password = form.querySelector('[name=password]').value;
+  if (!email || !password) return;
+  loggingIn = true;
+  loginMsg = '';
+  render();
+  try {
+    const acc = await login(email, password);
+    const r = await fetchFarm(acc.farmId);
+    let config;
+    let log = [];
+    if (r.notFound) {
+      // First login to this account: the farm set up in this browser becomes its farm.
+      config = copy(state.config);
+      config.farm.id = acc.farmId;
+      log = copy(state.log);
+    } else {
+      config = r.config;
+    }
+    if (acc.buoys.length && !acc.buoys.includes(config.pond.buoyId)) config.pond.buoyId = acc.buoys[0];
+    if (r.notFound || r.config.pond.buoyId !== config.pond.buoyId) await saveFarm(config);
+    if (!state.account) {
+      try {
+        localStorage.setItem(BEFORE_LOGIN, JSON.stringify(state));
+      } catch {
+        // The demo starts over at logout.
+      }
+    }
+    state = fromSaved({ config, log, demo: state.demo, account: acc.farmId });
+    saveState(state);
+    sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+    connect();
+  } catch (err) {
+    loginMsg = err.message === 'no api' ? 'Ingen server är vald.' : err.message || 'Inloggningen gick inte.';
+  } finally {
+    loggingIn = false;
+    render();
+  }
+}
+
+async function onLogout() {
+  await logout();
+  leaveAccount();
+}
+
+/** Back to the demo this browser had before the login. */
+function leaveAccount() {
+  let before = null;
+  try {
+    before = JSON.parse(localStorage.getItem(BEFORE_LOGIN) || 'null');
+    localStorage.removeItem(BEFORE_LOGIN);
+  } catch {
+    // Start the demo over.
+  }
+  state = before ? fromSaved(before) : freshState();
+  delete state.account;
+  saveState(state);
+  sent = { log: copy(state.log), config: JSON.stringify(state.config) };
+  connect();
+}
+
+export const loginState = () => ({ busy: loggingIn, message: loginMsg });
 
 async function connect() {
   synced = false;
