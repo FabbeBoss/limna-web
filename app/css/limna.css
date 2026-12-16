@@ -29,7 +29,7 @@
   --line-strong: rgba(29, 71, 67, 0.42);
   --ink: #1d4743;
   --ink-2: #2d5955;
-  --muted: #4f6966;
+  --muted: #38524f;
 
   --brand: #1d4743;
   --brand-deep: #163a37;
@@ -58,7 +58,8 @@
   --nav-h: 66px;
   --shadow: none;
   --ease: cubic-bezier(.22, .8, .18, 1);
-  font-size: 17px;
+  /* 118.75 % = 19 px with the browser default, and it follows the phone's text-size setting. */
+  font-size: 118.75%;
 }
 
 * { box-sizing: border-box; }
@@ -89,7 +90,7 @@ small { font-weight: 500; }
 .icon { flex: none; width: 1.3em; height: 1.3em; }
 .icon--end { margin-left: auto; color: var(--muted); width: 1.1em; height: 1.1em; }
 .muted { color: var(--muted); font-size: 0.9rem; }
-.hint { color: var(--muted); font-size: 0.84rem; margin-top: 10px; }
+.hint { color: var(--muted); font-size: 0.92rem; margin-top: 10px; }
 
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
 
@@ -222,7 +223,7 @@ small { font-weight: 500; }
 .nav__item[aria-current] { color: var(--ink); font-weight: 600; border-top-color: var(--ink); }
 .nav__item--extra { display: none; }
 /* The smallest phones keep the old size so that "Bevattning" fits. */
-@media (max-width: 359px) { .nav__item { font-size: 0.72rem; } }
+@media (max-width: 359px) { .nav__item { font-size: 0.64rem; } }
 
 /* --- Layout ---------------------------------------------------------------- */
 
@@ -422,7 +423,7 @@ a.glance__row:hover { background: rgba(29, 71, 67, 0.04); }
 .tile__label .icon { width: 20px; height: 20px; }
 .tile__value { font-size: 1.7rem; font-weight: 400; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .tile__value small { font-size: 0.85rem; color: var(--muted); }
-.tile__normal { font-size: 0.78rem; color: var(--muted); }
+.tile__normal { font-size: 0.86rem; color: var(--muted); }
 .tile--warn { border-top: 2px solid var(--warn-solid); }
 .tile--warn .tile__label { color: var(--warn); }
 .tile--bad { border-top: 2px solid var(--bad); }
@@ -466,7 +467,7 @@ a.glance__row:hover { background: rgba(29, 71, 67, 0.04); }
 .mbar--warn .mbar__fill { background: var(--warn-solid); }
 .mbar--bad .mbar__fill { background: var(--bad); }
 .mbar__mark { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); }
-.mbar__legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 0.76rem; color: var(--muted); }
+.mbar__legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 0.86rem; color: var(--muted); }
 
 .fieldcard .big { margin: 8px 0 10px; }
 .advice { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 600; }
@@ -531,7 +532,7 @@ details.behind--card summary { min-height: 30px; }
 .week { width: 100%; min-width: 300px; table-layout: fixed; border-collapse: collapse; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 .week th, .week td { padding: 7px 1px; text-align: center; }
 .week th:first-child { width: 31%; }
-.week thead th { font-size: 0.76rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.week thead th { font-size: 0.86rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .week tbody th { text-align: left; font-weight: 600; white-space: nowrap; padding-right: 6px; overflow: hidden; text-overflow: ellipsis; }
 .week tbody tr + tr th, .week tbody tr + tr td { border-top: 1px solid var(--line); }
 .week__wx th, .week__wx td { color: var(--muted); font-weight: 500; }
@@ -549,7 +550,7 @@ details.behind--card summary { min-height: 30px; }
 .doseline { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 6px; margin-top: 12px; }
 .doseline li { display: flex; flex-direction: column; padding: 8px 0 0; border-top: 1px solid var(--line-strong); min-width: 0; }
 .doseline b { font-size: 1.1rem; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.doseline span { font-size: 0.78rem; color: var(--muted); }
+.doseline span { font-size: 0.86rem; color: var(--muted); }
 .why { margin-top: 12px; color: var(--ink-2); }
 .why b { color: var(--ink); }
 .limit { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; color: var(--warn); font-weight: 600; font-size: 0.92rem; }
