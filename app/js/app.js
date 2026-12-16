@@ -27,7 +27,7 @@ const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlook
 
 const NAV = [
   { route: 'oversikt', label: 'Översikt', icon: 'home' },
-  { route: 'damm', label: 'Dammen', icon: 'pond' },
+  { route: 'vatten', label: 'Vatten', icon: 'pond' },
   { route: 'aker', label: 'Åkern', icon: 'field' },
   { route: 'plan', label: 'Bevattning', icon: 'plan' },
   { route: 'vader', label: 'Väder', icon: 'cloudsun' },
@@ -44,6 +44,8 @@ const HIDDEN = { 'ny-gard': 'Lägg in din gård' };
 
 function currentRoute() {
   const [route, param] = location.hash.replace(/^#\/?/, '').split('/');
+  // The pond page used to be #/damm: old links and bookmarks land on the pond under Vatten.
+  if (route === 'damm') return { route: 'vatten', param: state.config.pond.id };
   return { route: NAV.some((n) => n.route === route) || HIDDEN[route] ? route : 'oversikt', param };
 }
 
@@ -91,7 +93,7 @@ function render({ keepScroll = true } = {}) {
   renderShell(snapshot, route);
 
   let html;
-  if (route === 'damm') html = views.pond(snapshot, ui);
+  if (route === 'vatten') html = param ? views.waterDetail(snapshot, param, ui) : views.water(snapshot);
   else if (route === 'aker') html = param ? views.fieldDetail(snapshot, param) : views.fields(snapshot, ui);
   else if (route === 'plan') html = views.plan(snapshot, ui);
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);

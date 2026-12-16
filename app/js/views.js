@@ -122,7 +122,7 @@ export function overview(s, farmDays = null) {
   </section>`;
 
   const glance = `<ul class="glance">
-    ${glanceRow('#/damm', p.status, 'Dammen', pondGlance(p))}
+    ${glanceRow('#/vatten', s.water.status, 'Vatten', s.water.wells ? `Dammen: ${pondGlance(p).toLowerCase()} · ${s.water.wellsOk} av ${s.water.wells} brunnar bra` : pondGlance(p))}
     ${glanceRow('#/aker', worst(s.fields.map((f) => f.status)), 'Fälten', fieldsGlance(s.fields))}
     ${glanceRow('#/vader', 'ok', 'Väder', farmDays?.length ? `${weatherGlance(farmDays, s.today)}, vid gården` : `Demo: ${weatherGlance(s.weather.forecast, s.today)}`)}
   </ul>`;
@@ -404,6 +404,174 @@ export function pond(s, ui) {
       ])}
     </section>
   </div>`;
+}
+
+// --- Vatten ----------------------------------------------------------------
+// Every water source on the farm, each with a buoy: the pond and the wells.
+// The first page is a quick look at the whole; a source's own page has the details,
+// where it lies on the farm, and arrows to the next one.
+
+const KIND = { pond: 'Damm', well: 'Brunn' };
+
+function fieldName(s, place) {
+  if (!place) return '';
+  const f = s.fields.find((x) => x.id === place.fieldId);
+  if (!f) return '';
+  return place.inside ? `På ${esc(f.name)}` : `${fmt0(place.distanceM)} m från ${esc(f.name)}`;
+}
+
+function sourceValue(s, w) {
+  if (w.kind === 'pond') {
+    const p = s.pond;
+    return { big: `${fmtM3(p.usable)} m³`, line: pondGlance(p) };
+  }
+  return { big: `${fmt1(w.margin)} m`, line: 'vatten över pumpen' };
+}
+
+function waterHeadline(sum) {
+  if (sum.bad) return sum.bad === 1 ? 'En vattenkälla behöver åtgärd' : `${sum.bad} vattenkällor behöver åtgärd`;
+  if (sum.warn) return sum.warn === 1 ? 'En vattenkälla att hålla koll på' : `${sum.warn} vattenkällor att hålla koll på`;
+  return 'Allt vatten ser bra ut';
+}
+
+export function water(s) {
+  const sum = s.water;
+  const buoys = sum.silent
+    ? `${sum.count} mätbojar, ${sum.silent} ${sum.silent === 1 ? 'är tyst' : 'är tysta'}`
+    : `${sum.count} mätbojar, alla svarar`;
+  const head = `<section class="card watersum watersum--${sum.status}">
+    <p class="eyebrow">${sum.count} ${sum.count === 1 ? 'vattenkälla' : 'vattenkällor'}</p>
+    <h1>${waterHeadline(sum)}</h1>
+    <ul class="watersum__facts">
+      <li>${icon('pond')}<span><b>Dammen</b> ${esc(pondGlance(s.pond).toLowerCase())}</span></li>
+      ${sum.wells ? `<li>${icon('pond')}<span><b>${sum.wells} ${sum.wells === 1 ? 'brunn' : 'brunnar'}</b> ${sum.wellsOk === sum.wells ? 'alla med gott om vatten' : `${sum.wellsOk} av ${sum.wells} med gott om vatten`}</span></li>` : ''}
+      <li>${icon(sum.silent ? 'nosignal' : 'signal')}<span>${buoys}</span></li>
+    </ul>
+  </section>`;
+
+  const list = `<ul class="waterlist">${s.waters.map((w) => {
+    const v = sourceValue(s, w);
+    const where = fieldName(s, w.place);
+    return `<li><a class="watercard" href="#/vatten/${esc(w.id)}">
+      <i class="dot dot--${w.status}" aria-hidden="true"></i>
+      <span class="watercard__name"><b>${esc(w.name)}</b><span>${KIND[w.kind]}${where ? ` · ${where}` : ''}${w.silent ? ' · tyst boj' : ''}</span></span>
+      <span class="watercard__value"><b>${v.big}</b><span>${esc(v.line)}</span></span>
+      ${icon('chevron', 'icon--end')}
+    </a></li>`;
+  }).join('')}</ul>`;
+
+  const none = sum.wells ? '' : '<p class="hint">Gården har inga brunnar inlagda. De läggs till i guiden Lägg in din gård.</p>';
+  const demo = s.wells.some((w) => w.simulated) ? '<p class="hint">Brunnarnas mätvärden är simulerade tills de har en egen boj.</p>' : '';
+  return `<div class="stack">${head}${list}${none}${demo}</div>`;
+}
+
+function pager(s, id) {
+  const all = s.waters;
+  const i = all.findIndex((w) => w.id === id);
+  const prev = all[(i - 1 + all.length) % all.length];
+  const next = all[(i + 1) % all.length];
+  const arrows = all.length > 1 ? `
+    <a class="pager__btn" href="#/vatten/${esc(prev.id)}" aria-label="Föregående: ${esc(prev.name)}">${icon('back')}</a>
+    <span class="pager__count">${i + 1} av ${all.length}</span>
+    <a class="pager__btn" href="#/vatten/${esc(next.id)}" aria-label="Nästa: ${esc(next.name)}">${icon('chevron')}</a>` : '';
+  return `<nav class="pager" aria-label="Vattenkällor">
+    <a class="pager__all" href="#/vatten">${icon('back')}Allt vatten</a>
+    <span class="pager__arrows">${arrows}</span>
+  </nav>`;
+}
+
+function placeCard(s, w, ui) {
+  const f = w.place && s.fields.find((x) => x.id === w.place.fieldId);
+  const text = !w.place
+    ? 'Platsen är inte inlagd.'
+    : w.place.inside
+      ? `${esc(w.name)} ligger på fältet <b>${esc(f.name)}</b>.`
+      : `${esc(w.name)} ligger ${fmt0(w.place.distanceM)} m från kanten av <b>${esc(f.name)}</b>, det närmaste fältet.`;
+  const intro = `<p class="card__line">${text}</p>
+    ${f ? `<p><a class="btn btn--ghost" href="#/aker/${f.id}">Visa ${esc(f.name)} ${icon('chevron')}</a></p>` : ''}`;
+  if (s.fields.length && Array.isArray(w.location) && s.config.farm.location) {
+    return farmMap(s, { ...ui, mapSelected: w.kind === 'pond' ? 'pond' : w.id }, { title: 'Var den ligger', intro, info: false });
+  }
+  return `<section class="card card--span"><header class="card__head"><h2>${icon('map')}Var den ligger</h2></header>${intro}</section>`;
+}
+
+function wellSection(w) {
+  // The well in cross-section: ground at the top, the water column, the pump intake.
+  const W = 300; const top = 14; const bot = 150; const cx = 70;
+  const scale = (bot - top) / Math.max(w.pumpDepth + 2, w.reading.depth + 2);
+  const y = (d) => top + d * scale;
+  const yW = y(w.reading.depth); const yP = y(w.pumpDepth);
+  return `<svg class="pondsvg wellsvg" viewBox="0 0 ${W} 160" role="img" aria-label="Brunnen i genomskärning. Vattnet står ${fmt1(w.reading.depth)} meter ner, pumpen sitter på ${fmt1(w.pumpDepth)} meter.">
+    <line class="ps-min" x1="8" x2="${W - 4}" y1="${top}" y2="${top}"/>
+    <text class="ps-label" x="${W - 4}" y="${top + 14}" text-anchor="end">Marken</text>
+    <rect class="ps-bed" x="${cx - 18}" y="${top}" width="36" height="${bot - top}"/>
+    <rect class="ps-water" x="${cx - 18}" y="${yW}" width="36" height="${bot - yW}"/>
+    <line class="ps-min" x1="${cx - 26}" x2="${W - 4}" y1="${yP}" y2="${yP}"/>
+    <text class="ps-label" x="${W - 4}" y="${yP - 6}" text-anchor="end">Pumpen ${fmt1(w.pumpDepth)} m</text>
+    <circle class="ps-buoy" cx="${cx}" cy="${yW}" r="5.5"/>
+    <text class="ps-now" x="${cx + 28}" y="${yW + 5}">${fmt1(w.reading.depth)} m ner</text>
+  </svg>`;
+}
+
+function wellDetail(s, w, ui) {
+  const r = w.reading;
+  const change = Math.abs(w.change24h) < 0.05
+    ? 'Nivån är densamma som för ett dygn sedan.'
+    : w.change24h > 0
+      ? `Vattnet har sjunkit ${fmt1(w.change24h)} m det senaste dygnet.`
+      : `Vattnet har stigit ${fmt1(-w.change24h)} m det senaste dygnet.`;
+  const advice = w.status === 'bad'
+    ? 'Vänta med att pumpa tills nivån har hämtat sig, annars kan pumpen gå torr.'
+    : w.status === 'warn' && !w.silent
+      ? 'Pumpa i kortare omgångar och låt brunnen hämta sig emellan.'
+      : '';
+  const tiles = [
+    { label: 'Över pumpen', value: fmt1(w.margin), unit: 'm', status: w.status === 'bad' ? 'bad' : w.margin < 2 ? 'warn' : 'ok', normal: 'Minst 2 m är bra' },
+    { label: 'Ner till vattnet', value: fmt1(r.depth), unit: 'm', status: 'ok', normal: `Brunnen är ${fmt0(w.wellDepth)} m djup` },
+    { label: 'Temperatur', value: fmt1(r.temp), unit: '°C', status: 'ok', normal: 'Grundvatten håller 6–10 °C' },
+    { label: 'Konduktivitet', value: fmt0(r.ec), unit: 'µS/cm', status: r.ec < 700 ? 'ok' : 'warn', normal: 'Under 700: inga begränsningar för bevattning' },
+  ];
+  return `<div class="grid grid--two">
+    <section class="card card--span">
+      <header class="card__head"><h1>${esc(w.name)}</h1>${pill(w.status)}</header>
+      <div class="pondtop">
+        <div>
+          <p class="big">${fmt1(w.margin)} <small>m vatten över pumpen</small></p>
+          <p class="card__line">${change}${w.capacityM3h ? ` Brunnen ger ungefär ${fmt1(w.capacityM3h)} m³ i timmen.` : ''}</p>
+          ${advice ? `<p class="card__line"><b>${advice}</b></p>` : ''}
+        </div>
+        ${wellSection(w)}
+      </div>
+    </section>
+    <section class="card card--span">
+      <header class="card__head"><h2>Nyckeltal</h2><span class="muted">${clock(r.t)}, ${ago(w.ageMin)}</span></header>
+      <div class="tiles">${tiles.map((m) => `<div class="tile tile--${m.status}">
+          <span class="tile__label">${m.label}${m.status !== 'ok' ? icon(m.status) : ''}</span>
+          <b class="tile__value">${m.value} <small>${m.unit}</small></b>
+          <span class="tile__normal">${m.normal}</span>
+        </div>`).join('')}</div>
+      <p class="hint">Konduktiviteten visar hur mycket salter vattnet har. Gränsen 700 µS/cm är FAO:s riktvärde för bevattningsvatten.</p>
+    </section>
+    ${placeCard(s, w, ui)}
+    <section class="card card--span">
+      <header class="card__head"><h2>Bojen</h2></header>
+      ${facts([
+        ['Boj', esc(w.buoyId || '–')],
+        ['Senaste mätning', `${clock(r.t)}, ${ago(w.ageMin)}`],
+        ['Batteri', `${fmt0(r.batt)} %`],
+        ['Data', w.simulated ? 'Simulerad' : 'Från bojen'],
+      ])}
+    </section>
+  </div>`;
+}
+
+export function waterDetail(s, id, ui) {
+  const w = s.waters.find((x) => x.id === id);
+  if (!w) return water(s);
+  const body = w.kind === 'pond'
+    ? pond(s, ui).replace(/<\/div>\s*$/, `${placeCard(s, w, ui)}</div>`)
+    : wellDetail(s, w, ui);
+  return `${pager(s, id)}${body}`;
 }
 
 // --- Åkern -----------------------------------------------------------------
