@@ -415,6 +415,23 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
   .band .frame img{transform:none!important}
   .nav,.btn::before,.phone{transition:none}
 }
+.chap{margin-bottom:28px}
+.problem .chap,.buoy .chap,.gains .chap{margin-bottom:clamp(22px,3vw,36px)}
+.gains .fine{grid-column:1 / 13;margin-top:40px;font-size:15px;color:var(--muted);max-width:44em}
+.diff ul li,.diff ul li:nth-child(-n+2),.status ul>li,.status ul>li:nth-child(-n+2){grid-column:span 2}
+.diff .end{grid-column:1 / 9;margin-top:56px;font-size:var(--lead);color:var(--ink-2);max-width:34em}
+.status .steps{display:block;margin-top:6px}
+.status .steps li{grid-column:auto!important}
+.status .steps li{padding:12px 0;border-top:1px solid var(--line);color:var(--ink-2);font-size:16px;line-height:1.45}
+.status .steps li:first-child{border-top:0;padding-top:4px}
+@media (max-width:1024px){
+  .diff ul li,.status ul>li,.diff ul li:nth-child(-n+2),.status ul>li:nth-child(-n+2){grid-column:span 3}
+  .diff ul li:last-child,.status ul>li:last-child{grid-column:1 / -1}
+}
+@media (max-width:760px){
+  .diff ul li,.status ul>li{grid-column:auto!important}
+  .diff .end{grid-column:1 / 13;margin-top:40px}
+}
 </style>
 </head>
 <body>
@@ -424,8 +441,8 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
   <div class="wrap">
     <nav class="nav-l" aria-label="Sidor">
       <a href="#problemet">Problemet</a>
-      <a href="#bojen">Mätningen</a>
-      <a href="#appen">Appen</a>
+      <a href="#losningen">Lösningen</a>
+      <a href="#laget">Läget</a>
       <a href="#om-oss">Om oss</a>
       <a href="#dagbok">Dagbok</a>
     </nav>
@@ -438,8 +455,8 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
 </header>
 <div class="sheet" id="sheet" aria-label="Meny">
   <a href="#problemet">Problemet</a>
-  <a href="#bojen">Mätningen</a>
-  <a href="#appen">Appen</a>
+  <a href="#losningen">Lösningen</a>
+  <a href="#laget">Läget</a>
   <a href="#om-oss">Om oss</a>
   <a href="#dagbok">Dagbok</a>
   <a href="#var-med">Var med</a>
@@ -457,7 +474,7 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
       </h1>
       <figure class="ph p2"><img src="img/sjo.webp" srcset="img/sjo-480.webp 480w, img/sjo-800.webp 800w, img/sjo.webp 900w" sizes="(min-width: 1500px) 330px, (min-width: 700px) 24vw, 64vw" width="900" height="1125" alt="En stuga vid en blank sjö med skog och berg bakom"></figure>
       <div class="copy enter">
-        <p class="lead">Limna är ett beslutsstöd för bevattning. Det väger samman gårdens data, väderprognosen, markfukten och hur mycket vatten som finns kvar, och ger dig en plan för veckan: vilka fält som ska vattnas, när och var kanonerna ska stå.</p>
+        <p class="lead">Limna är ett beslutsstöd för bevattning. Vi mäter hur mycket vatten gården har och räknar fram var det gör mest nytta: vilka fält som ska vattnas, när och var kanonerna ska stå.</p>
         <div class="acts">
           <a class="btn" href="#var-med">Bli en del av teamet <span class="arrow" aria-hidden="true">→</span></a>
           <a class="ul" href="app/">Testa demo-appen med en påhittad gård</a>
@@ -469,43 +486,46 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
 
   <section class="sec statement" id="bakgrund" aria-labelledby="say">
     <div class="wrap grid">
-      <h2 class="say" id="say">När vattnet inte räcker till allt måste någon välja vilka fält som får det. I dag görs det på känsla.</h2>
-      <p class="side rise">Man vet sällan hur mycket som finns kvar i dammen eller brunnen, jordarna håller vatten olika från fält till fält, och inget hjälper en att avgöra vilken gröda som är mest värd att rädda. Därför bygger vi Limna.</p>
+      <h2 class="say" id="say">En torr sommar räcker vattnet sällan till alla fält. Då måste någon välja vilka som får det, och i dag görs det på känsla.</h2>
+      <p class="side rise">I våra samtal med lantbrukare var för lite vatten i dammen det problem som kom upp oftast. Här berättar vi vad vi har lärt oss, vad vi bygger och var vi står i dag.</p>
       <figure class="ph p3"><img src="img/majs.webp" srcset="img/majs-480.webp 480w, img/majs-800.webp 800w, img/majs-1200.webp 1200w, img/majs.webp 1400w" sizes="(min-width: 1500px) 610px, (min-width: 700px) 42vw, 78vw" width="1400" height="613" alt="En majskolv ligger i lera mellan torkade stjälkar" loading="lazy"></figure>
     </div>
   </section>
 
   <section class="sec problem" id="problemet" aria-labelledby="h-problem">
+    <div class="wrap"><p class="kicker chap rise">01 · Problemet</p></div>
     <div class="wrap grid">
-      <h2 class="h2" id="h-problem"><span class="ln"><span>Vattnet räcker inte till allt.</span></span><span class="ln soft"><span>Någon måste prioritera.</span></span></h2>
+      <h2 class="h2" id="h-problem"><span class="ln"><span>Torkan blir vanligare.</span></span><span class="ln soft"><span>Vattnet räcker inte till allt.</span></span></h2>
       <figure class="ph p4"><img src="img/droppar.webp" srcset="img/droppar-480.webp 480w, img/droppar-800.webp 800w, img/droppar-1200.webp 1200w, img/droppar.webp 1400w" sizes="(min-width: 1500px) 610px, (min-width: 700px) 42vw, 78vw" width="1400" height="933" alt="Vattendroppar på gröna grässtrån" loading="lazy"></figure>
       <ol>
-        <li><div><h3>Ingen vet riktigt hur mycket som är kvar.</h3><p>Få vattenkällor mäts, och enligt Jordbruksverket kan hälften av gårdarna inte mäta hur mycket vatten de använder. Då är det svårt att veta hur länge vattnet räcker.</p></div></li>
-        <li><div><h3>Kanonerna flyttas efter vana.</h3><p>Utrustningen flyttas mellan fälten efter erfarenhet, mitt i säsongen, när lantbrukaren redan jobbar runt 65 timmar i veckan.</p></div></li>
-        <li><div><h3>Fälten är olika, men vattnas lika.</h3><p>Jordarter håller vatten olika. Hela fält får samma giva, även där det inte behövs, medan andra fält torkar.</p></div></li>
-        <li><div><h3>Ingen räknar på vad vattnet är värt.</h3><p>När det inte räcker till allt finns inget stöd för att avgöra vilken gröda och vilket fält som ger mest tillbaka.</p></div></li>
-        <li><div><h3>Somrarna blir torrare.</h3><p>Bevattningsbehovet väntas öka med 58–116 procent till seklets slut, och reglerna för vattenuttag blir hårdare. Torka går inte att försäkra i Sverige.</p></div></li>
+        <li><div><h3>Somrarna blir längre, varmare och torrare.</h3><p>SMHI och Lunds universitet räknar med att bevattningsbehovet i svenskt jordbruk ökar med 58–116 procent till seklets slut. Enligt LRF behöver konstbevattningen i Sverige tredubblas, och det behövs nya bevattningsdammar för mer än 10 miljarder kronor.</p></div></li>
+        <li><div><h3>Det blir svårare att ta vatten.</h3><p>Fler vill använda samma vatten, och reglerna skärps. Sommaren 2026 förbjöd Länsstyrelsen i Skåne vattenuttag ur vattendrag utan tillstånd, uttryckligen också för bevattning av grödor. Det vatten gården har i egna dammar och brunnar blir då ännu viktigare.</p></div></li>
+        <li><div><h3>Man vet sällan hur mycket vatten man har.</h3><p>Få dammar och brunnar mäts, och enligt Jordbruksverket kan hälften av gårdarna som bevattnar inte mäta hur mycket vatten de använder. Det är svårt att veta hur länge vattnet räcker, och jordarna håller vatten olika från fält till fält.</p></div></li>
+        <li><div><h3>Besluten fattas mitt i säsongen, på känsla.</h3><p>Kanonerna flyttas efter erfarenhet och vana, när lantbrukaren redan jobbar runt 65 timmar i veckan. När vattnet inte räcker finns inget stöd för att avgöra vilken gröda och vilket fält som är mest värt att rädda, och torka går inte att försäkra i Sverige.</p></div></li>
       </ol>
-      <p class="end rise">Vi tror att det finns mest att vinna på att lägga vattnet man redan har där det gör mest nytta.</p>
+      <p class="end rise">Mer vatten går inte alltid att få fram. Det som finns kan däremot användas bättre, och det är där Limna kommer in.</p>
     </div>
   </section>
 
-  <section class="sec buoy" id="bojen" aria-labelledby="h-boj">
+  <section class="sec buoy" id="losningen" aria-labelledby="h-losning">
+    <div class="wrap"><p class="kicker chap rise">02 · Lösningen</p></div>
     <div class="wrap grid">
-      <h2 class="h2" id="h-boj"><span class="ln"><span>Mät det som saknas.</span></span><span class="ln soft"><span>Resten finns redan.</span></span></h2>
+      <h2 class="h2" id="h-losning"><span class="ln"><span>Mät det som saknas.</span></span><span class="ln soft"><span>Räkna på resten.</span></span></h2>
       <div class="text">
-        <p class="rise">Limna utgår från det gården redan vet och kompletterar bara där underlag saknas: en solcellsdriven sensorboj i vattenkällan och ett fåtal markfuktsensorer i fält med olika jordarter. Med jordartsdata uppskattar modellen markfukten även där det inte sitter någon sensor.</p>
+        <p class="rise">Limna utgår från det gården redan vet: vad som odlas på varje fält, förväntad skörd, vad grödorna är värda och var fält, vägar och vattenkällor ligger. Till det lägger vi väderprognosen och mätningar där underlag saknas: en sensorboj i varje vattenkälla och ett fåtal markfuktsensorer i fält med olika jordarter.</p>
+        <p class="rise">Med jordartsdata uppskattar modellen markfukten även där det inte sitter någon sensor, och bojarna visar hur länge vattnet räcker med den bevattning som planeras. Av det blir en plan för veckan: var varje kanon ska stå och vilken sträcka den ska gå, vilka fält som ska vattnas vilka dagar, hur mycket och vem som ansvarar.</p>
+        <p class="rise">Limna räknar också ut vad en extra bevattning är värd i kronor på varje fält. Varje råd kommer med en förklaring, så att det går att förstå och ifrågasätta.</p>
         <p class="rise"><a class="ul" href="matboj/">Så fungerar en mätboj <span class="arrow" aria-hidden="true">→</span></a></p>
       </div>
 
-      <ul class="measures" aria-label="Det Limna mäter och väger in">
-        <li>Vattennivå <span>hur länge vattnet räcker</span></li>
-        <li>Markfukt <span>i fält med olika jordarter</span></li>
+      <ul class="measures" aria-label="Det Limna väger in">
+        <li>Gårdens data <span>grödor, skörd och var fälten ligger</span></li>
         <li>Väder <span>regn de närmaste dagarna</span></li>
-        <li>Grödor <span>vad varje fält är värt</span></li>
-        <li>Vattenkvalitet <span>syre, grumling och temperatur</span></li>
+        <li>Markfukt <span>ett fåtal sensorer och jordartsdata</span></li>
+        <li>Vattentillgång <span>bojar i dammar, brunnar och vattendrag</span></li>
+        <li>Veckoplan <span>var, när och hur mycket, och varför</span></li>
       </ul>
-      <p class="fine">Bojen fungerar i dammar, brunnar och vattendrag, och ingenting i den bevattning du redan har behöver byggas om. Vi bygger den första bojen nu, och hur den till slut ser ut är inte bestämt än.</p>
+      <p class="fine">Limna ger råd men styr ingenting, och ingenting i den bevattning gården redan har behöver byggas om. Den första bojen byggs nu, och hur den till slut ser ut är inte bestämt än.</p>
     </div>
   </section>
 
@@ -514,14 +534,75 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
   </section>
 
   <section class="sec gains" id="nytta" aria-labelledby="h-nytta">
+    <div class="wrap"><p class="kicker chap rise">03 · Nyttan</p></div>
     <div class="wrap grid">
-      <h2 class="h2" id="h-nytta"><span class="ln"><span>Färre turer över åkern.</span></span><span class="ln soft"><span>Bättre beslut.</span></span></h2>
+      <h2 class="h2" id="h-nytta"><span class="ln"><span>Vattnet hamnar där</span></span><span class="ln soft"><span>det gör mest nytta.</span></span></h2>
       <ul>
-        <li class="rise"><h3>Vet var och när du ska vattna</h3><p>Vilka fält som ska vattnas, i vilken ordning och hur mycket, med en förklaring till varför.</p></li>
-        <li class="rise"><h3>Vattna där det gör nytta</h3><p>Inget fält vattnas i onödan och ingen giva läggs strax före regn. Limna väger in markfukt, jordart och väder, läs mer om <a class="ul" href="smart-bevattning/">smart bevattning</a>.</p></li>
-        <li class="rise"><h3>Ett färdigt schema för veckan</h3><p>Var varje kanon ska stå, vilken sträcka den ska gå och vem som flyttar den när.</p></li>
-        <li class="rise"><h3>Få en varning i tid</h3><p>Innan det börjar torka eller vattnet tar slut, med förslag på vad du kan göra.</p></li>
-        <li class="rise"><h3>Du bestämmer</h3><p>Limna ger råd men styr ingenting, och varje råd går att förstå och ifrågasätta.</p></li>
+        <li class="rise"><h3>Besked om var och när</h3><p>Vilka fält som ska vattnas, i vilken ordning och hur mycket, med en förklaring till varför.</p></li>
+        <li class="rise"><h3>En varning i tid</h3><p>Innan det börjar torka eller vattnet tar slut, med förslag på vad som kan göras.</p></li>
+        <li class="rise"><h3>Ett färdigt schema</h3><p>Vem som flyttar vilken kanon och när, så att personalen vet vad som gäller.</p></li>
+        <li class="rise"><h3>Färre turer över åkern</h3><p>Kanonerna flyttas bara dit där de gör nytta.</p></li>
+        <li class="rise"><h3>Mindre vatten i onödan</h3><p>Inget fält vattnas i onödan och ingen giva läggs strax före regn. Läs mer om <a class="ul" href="smart-bevattning/">smart bevattning</a>.</p></li>
+      </ul>
+      <p class="fine rise">Fältförsök har visat 16–24 procent högre skörd med sensorstyrd bevattning jämfört med manuell, och studier visar 10–30 procent lägre vattenåtgång.</p>
+    </div>
+  </section>
+
+  <section class="sec gains diff" id="skillnaden" aria-labelledby="h-diff">
+    <div class="wrap"><p class="kicker chap rise">04 · Skillnaden</p></div>
+    <div class="wrap grid">
+      <h2 class="h2" id="h-diff"><span class="ln"><span>Andra ser delar.</span></span><span class="ln soft"><span>Limna kopplar ihop dem.</span></span></h2>
+      <ul>
+        <li class="rise"><h3>Markfuktsensorer</h3><p>CropX och Sensor-Online mäter markfukten och visar den i en app. Tolkningen lämnas åt lantbrukaren.</p></li>
+        <li class="rise"><h3>Satellit och väder</h3><p>IrriWatch och SEGES Vandregnskab räknar ut grödans vattenbehov, men hjälper inte till att planera och schemalägga bevattningen.</p></li>
+        <li class="rise"><h3>Gårdsplattformar</h3><p>Dataväxt och Agriwise håller ordning på gårdens data och ekonomi. På sikt kan de bli en datakälla för Limna.</p></li>
+      </ul>
+      <p class="end rise">Limna väger samman hur mycket vatten som finns, var på gården det behövs och vad det är värt, och gör det till en plan med förklaringar. Vi mäter vattenkällan, och markfukten uppskattas över hela gården med ett fåtal sensorer och en modell i stället för att täcka åkern med sensorer. Det håller nere kostnaden.</p>
+    </div>
+  </section>
+
+  <section class="sec buoy market" id="marknaden" aria-labelledby="h-marknad">
+    <div class="wrap"><p class="kicker chap rise">05 · Marknaden</p></div>
+    <div class="wrap grid">
+      <h2 class="h2" id="h-marknad"><span class="ln"><span>Vi börjar i Sverige.</span></span><span class="ln soft"><span>Problemet finns i hela Europa.</span></span></h2>
+      <div class="text">
+        <p class="rise">I Sverige kan omkring 3 000 gårdar bevattna i dag, och nästan all bevattning sker med kanoner. Vi börjar i Skåne och södra Sverige, på gårdar med flera fält, där prioriteringen gör störst skillnad.</p>
+        <p class="rise">I Italien, Spanien och Frankrike är vattenbristen större och kanonerna desamma. Samma beslut om var vattnet gör mest nytta fattas också på vingårdar, golfbanor och idrottsplatser.</p>
+      </div>
+      <ul class="measures" aria-label="Marknaden i siffror">
+        <li>3 000 <span>gårdar i Sverige kan bevattna</span></li>
+        <li>95 % <span>av bevattningen sker med kanoner</span></li>
+        <li>58–116 % <span>högre bevattningsbehov till år 2100</span></li>
+        <li>10 milj. ha <span>bevattnas inom EU</span></li>
+      </ul>
+      <p class="fine">Siffrorna för Sverige kommer från Jordbruksverket, och bevattningsbehovet från SMHI och Lunds universitet.</p>
+    </div>
+  </section>
+
+  <section class="sec gains status" id="laget" aria-labelledby="h-laget">
+    <div class="wrap"><p class="kicker chap rise">06 · Läget i dag</p></div>
+    <div class="wrap grid">
+      <h2 class="h2" id="h-laget"><span class="ln"><span>Var vi står</span></span><span class="ln soft"><span>och vad som är gjort.</span></span></h2>
+      <ul>
+        <li class="rise"><h3>Gjort</h3>
+          <ul class="steps">
+            <li>Pratat med 7 lantbrukare och 5 forskare på SLU och RISE</li>
+            <li>Träffat 25 lantbrukare på Växande möte i Sjöbo och 20 lantmästarstudenter på SLU Alnarp</li>
+            <li>En demoapp som visar mätvärden från en riktig sensor</li>
+            <li>45 000 kr från LU Innovation och Almi</li>
+            <li>Best Summer Progress i LU Innovations Leapfrogs, och regionfinal i Venture Cup bland fler än 250 bidrag</li>
+          </ul></li>
+        <li class="rise"><h3>Pågår</h3>
+          <ul class="steps">
+            <li>Den första sensorbojen, tillsammans med en forskare vid LTH och med komponenter från OEM Electronics</li>
+            <li>Modellen som kopplar ihop gårdens data, markfukten och bojens mätningar</li>
+          </ul></li>
+        <li class="rise"><h3>Nästa</h3>
+          <ul class="steps">
+            <li>Bojen och en första version av modellen klara omkring mars</li>
+            <li>En pilotgård i Västra Götaland har lämnat jordprover och gårdsdata inför säsongen 2027</li>
+            <li>Fler pilotgårdar till säsongen 2027</li>
+          </ul></li>
       </ul>
     </div>
   </section>
@@ -538,6 +619,33 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
         <h2 class="h2" id="h-app"><span class="ln"><span>Testa appen</span></span><span class="ln soft"><span>innan piloten.</span></span></h2>
         <p class="rise">Klicka runt på en påhittad gård, direkt i webbläsaren: fälten på kartan, markfukten, vattnet i dammen och vad appen föreslår att du gör. Du kan också lägga in din egen gård. Värdena är exempel och appen är under utveckling.</p>
         <a class="ul" href="app/">Öppna demo-appen <span class="arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec team" id="om-oss" aria-labelledby="h-team">
+    <div class="wrap grid">
+      <h2 class="h2" id="h-team"><span class="ln"><span>Ett projekt</span></span><span class="ln"><span>från LTH.</span></span></h2>
+      <p class="intro rise">Fyra maskinteknologer från LTH och en lantbrukare som driver egen gård. Bland våra rådgivare finns en forskare vid LTH inom vattenkvalitet och sensorer och en entreprenör som bygger bevattningsdammar åt lantbruket.</p>
+      <figure class="ph p6"><img src="img/vete.webp" srcset="img/vete-480.webp 480w, img/vete-800.webp 800w, img/vete.webp 1200w" sizes="(min-width: 1500px) 480px, (min-width: 700px) 34vw, 78vw" width="1200" height="798" alt="En knippe torkat vete mot mörk bakgrund" loading="lazy"></figure>
+      <ul>
+        <li class="rise"><b>Sean Banegas</b><a class="in" href="https://se.linkedin.com/in/seanbanegas" target="_blank" rel="noopener" aria-label="Sean Banegas på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Affär och utveckling</span></li>
+        <li class="rise"><b>Vilmer Kullberg</b><a class="in" href="https://se.linkedin.com/in/vilmer-kullberg-ekberg-57579a397" target="_blank" rel="noopener" aria-label="Vilmer Kullberg på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Teknik och CAD</span></li>
+        <li class="rise"><b>Egon Artberger</b><a class="in" href="https://www.linkedin.com/in/egon-artberger-00600529a/" target="_blank" rel="noopener" aria-label="Egon Artberger på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Prototyp, hemsida och app</span></li>
+        <li class="rise"><b>Fabian Bertilsson</b><a class="in" href="https://se.linkedin.com/in/fabian-bertilsson-420015263" target="_blank" rel="noopener" aria-label="Fabian Bertilsson på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Prototyp, hemsida och app</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec log" id="dagbok" aria-labelledby="h-log">
+    <div class="wrap grid">
+      <p class="kicker rise">Dagboken</p>
+      <h2 class="h2" id="h-log"><span class="ln"><span>Hur går det,</span></span><span class="ln soft"><span>då?</span></span></h2>
+      <p class="intro rise">Vad vi har gjort, vad vi håller på med och vad som står på tur. Med bilder, och inte alltid så seriöst.</p>
+      <a class="feat rise" id="logFeat" href="dagbok/" aria-hidden="true" tabindex="-1"><span class="ph"><img src="dagbok/bilder/esp32-pa-bordet.webp" width="1200" height="1600" alt="" loading="lazy"></span></a>
+      <div class="side">
+      <ol class="posts" id="logList"></ol>
+      <p class="all rise"><a class="ul" href="dagbok/">Läs hela dagboken</a> <span class="arrow" aria-hidden="true">→</span></p>
       </div>
     </div>
   </section>
@@ -561,33 +669,6 @@ footer{padding:18px 0 22px;border-top:1px solid var(--line)}
           <li><a href="ai-lantbruk/"><span class="tm">Guide</span><b>AI i lantbruket, utan hype</b><span class="arrow" aria-hidden="true">→</span></a></li>
         </ol>
         <p class="all rise"><a class="ul" href="guider/">Alla guider</a> <span class="arrow" aria-hidden="true">→</span></p>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec team" id="om-oss" aria-labelledby="h-team">
-    <div class="wrap grid">
-      <h2 class="h2" id="h-team"><span class="ln"><span>Ett projekt</span></span><span class="ln"><span>från LTH.</span></span></h2>
-      <p class="intro rise">Fyra maskinteknologer från LTH, och med oss en lantbrukare som driver egen gård. Vi har pratat med lantbrukare runt om i Skåne och forskare på SLU och RISE, och bygger den första prototypen med stöd från LU Innovation och Almi.</p>
-      <figure class="ph p6"><img src="img/vete.webp" srcset="img/vete-480.webp 480w, img/vete-800.webp 800w, img/vete.webp 1200w" sizes="(min-width: 1500px) 480px, (min-width: 700px) 34vw, 78vw" width="1200" height="798" alt="En knippe torkat vete mot mörk bakgrund" loading="lazy"></figure>
-      <ul>
-        <li class="rise"><b>Sean Banegas</b><a class="in" href="https://se.linkedin.com/in/seanbanegas" target="_blank" rel="noopener" aria-label="Sean Banegas på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Affär och utveckling</span></li>
-        <li class="rise"><b>Vilmer Kullberg</b><a class="in" href="https://se.linkedin.com/in/vilmer-kullberg-ekberg-57579a397" target="_blank" rel="noopener" aria-label="Vilmer Kullberg på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Teknik och CAD</span></li>
-        <li class="rise"><b>Egon Artberger</b><a class="in" href="https://www.linkedin.com/in/egon-artberger-00600529a/" target="_blank" rel="noopener" aria-label="Egon Artberger på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Prototyp, hemsida och app</span></li>
-        <li class="rise"><b>Fabian Bertilsson</b><a class="in" href="https://se.linkedin.com/in/fabian-bertilsson-420015263" target="_blank" rel="noopener" aria-label="Fabian Bertilsson på LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a><span class="role">Prototyp, hemsida och app</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="sec log" id="dagbok" aria-labelledby="h-log">
-    <div class="wrap grid">
-      <p class="kicker rise">Dagboken</p>
-      <h2 class="h2" id="h-log"><span class="ln"><span>Hur går det,</span></span><span class="ln soft"><span>då?</span></span></h2>
-      <p class="intro rise">Vad vi har gjort, vad vi håller på med och vad som står på tur. Med bilder, och inte alltid så seriöst.</p>
-      <a class="feat rise" id="logFeat" href="dagbok/" aria-hidden="true" tabindex="-1"><span class="ph"><img src="dagbok/bilder/esp32-pa-bordet.webp" width="1200" height="1600" alt="" loading="lazy"></span></a>
-      <div class="side">
-      <ol class="posts" id="logList"></ol>
-      <p class="all rise"><a class="ul" href="dagbok/">Läs hela dagboken</a> <span class="arrow" aria-hidden="true">→</span></p>
       </div>
     </div>
   </section>
