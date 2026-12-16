@@ -22,6 +22,9 @@ const GROUND = '#4c5a37';
 // The view survives a re-render, so ticking off an irrigation does not reset the zoom.
 const view = { key: '', zoom: 1, cx: 0, cy: 0 };
 const MAX_ZOOM = 6;
+const PHOTO_MAX_ZOOM = 12;
+const PHOTO_WIDEST = 2500000;   // metres: the widest satellite view, about all of the Nordic countries
+const SCALE_STEPS = [10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6];
 
 // --- Repeatable randomness, so the landscape is the same every time --------
 
@@ -172,30 +175,45 @@ const latTile = (lat, z) => {
   return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z);
 };
 
-/**
- * Photo tiles covering `world` (metres around the projector's origin): a coarse
- * layer wide enough that panning at the widest view never shows an edge, and a
- * sharp layer over the area itself. About a hundred tiles for a farm.
- */
-export function photoTiles(pr, world, margin = 0.6) {
-  const tilesFor = (z, pad) => {
-    const [north, west] = pr.toLatLon([world.x - pad, world.y - pad]);
-    const [south, east] = pr.toLatLon([world.x + world.w + pad, world.y + world.h + pad]);
-    const out = [];
-    for (let ty = latTile(north, z); ty <= latTile(south, z); ty++) {
-      for (let tx = lonTile(west, z); tx <= lonTile(east, z); tx++) {
-        const [x0, y0] = pr.toXY([tileLat(ty, z), tileLon(tx, z)]);
-        const [x1, y1] = pr.toXY([tileLat(ty + 1, z), tileLon(tx + 1, z)]);
-        out.push({ href: PHOTO.url(z, tx, ty), x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
-      }
+const clampLat = (lat) => Math.max(-85, Math.min(85, lat));
+const clampTile = (t, z) => Math.max(0, Math.min(2 ** z - 1, t));
+
+/** Photo tiles at zoom level `z` covering `rect` (metres around the projector's origin). */
+export function tilesIn(pr, rect, z) {
+  const [north, west] = pr.toLatLon([rect.x, rect.y]);
+  const [south, east] = pr.toLatLon([rect.x + rect.w, rect.y + rect.h]);
+  const out = [];
+  for (let ty = clampTile(latTile(clampLat(north), z), z); ty <= clampTile(latTile(clampLat(south), z), z); ty++) {
+    for (let tx = clampTile(lonTile(west, z), z); tx <= clampTile(lonTile(east, z), z); tx++) {
+      const [x0, y0] = pr.toXY([tileLat(ty, z), tileLon(tx, z)]);
+      const [x1, y1] = pr.toXY([tileLat(ty + 1, z), tileLon(tx + 1, z)]);
+      out.push({ href: PHOTO.url(z, tx, ty), x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     }
-    return out;
-  };
-  return [...tilesFor(PHOTO.zoom - 1, Math.max(world.w, world.h) * margin), ...tilesFor(PHOTO.zoom, 0)];
+  }
+  return out;
 }
 
-/** The photo tiles as SVG images. Half a unit of overlap hides the seams. */
-export const tileImages = (tiles) => tiles.map((t) => `<image href="${t.href}" x="${n1(t.x - 0.3)}" y="${n1(t.y - 0.3)}" width="${n1(t.w + 0.6)}" height="${n1(t.h + 0.6)}" preserveAspectRatio="none"/>`).join('');
+/**
+ * Photo tiles covering `world` for the first paint: a coarse layer with a margin
+ * and a sharp layer over the area itself. Once the map is live, mountMap() loads
+ * tiles for whatever is in view.
+ */
+export function photoTiles(pr, world, margin = 0.6) {
+  const pad = Math.max(world.w, world.h) * margin;
+  return [
+    ...tilesIn(pr, { x: world.x - pad, y: world.y - pad, w: world.w + 2 * pad, h: world.h + 2 * pad }, PHOTO.zoom - 1),
+    ...tilesIn(pr, world, PHOTO.zoom),
+  ];
+}
+
+/** The photo tiles as SVG images. A little overlap hides the seams. */
+export const tileImages = (tiles) => tiles.map((t) => {
+  const o = Math.max(0.3, Math.abs(t.w) * 0.003);
+  return `<image href="${t.href}" x="${n1(t.x - o)}" y="${n1(t.y - o)}" width="${n1(t.w + 2 * o)}" height="${n1(t.h + 2 * o)}" preserveAspectRatio="none"/>`;
+}).join('');
+
+/** Ground colour under the photo while tiles load, wide enough for the widest view. */
+export const photoBackdrop = '<rect x="-6000000" y="-6000000" width="12000000" height="12000000" fill="#4c5a37"/>';
 
 /** Photo geometry, or null when the farm has no location or no field has a boundary. */
 function photoGeometry(s) {
@@ -229,7 +247,7 @@ function photoGeometry(s) {
 
   const tiles = photoTiles(pr, world);
   const missing = s.config.fields.length - withShape.length;
-  return { world, parcels, pond: pondAt && { cx: pondAt[0], cy: pondAt[1] }, tiles, missing };
+  return { world, parcels, pond: pondAt && { cx: pondAt[0], cy: pondAt[1] }, tiles, missing, origin: [loc.lat, loc.lon] };
 }
 
 function photoLayer(g, s, ui) {
@@ -254,8 +272,7 @@ function photoLayer(g, s, ui) {
     const f = byId.get(p.id);
     return label(p.cx, p.cy, p.w, [f.name, f.statusText]);
   }).join('') + (g.pond ? label(g.pond.cx, g.pond.cy + 34, 120, ['Dammen', `${fmt0(s.pond.usableShare * 100)} % kvar`]) : '');
-  const e = Math.max(g.world.w, g.world.h) * 0.9;
-  return `<rect x="${n1(g.world.x - e)}" y="${n1(g.world.y - e)}" width="${n1(g.world.w + 2 * e)}" height="${n1(g.world.h + 2 * e)}" fill="#4c5a37"/>
+  return `${photoBackdrop}
     <g class="map-photo">${tiles}</g>${parcels}${pond}${labels}`;
 }
 
@@ -401,7 +418,7 @@ export function farmMap(s, ui) {
 
   return `<section class="card mapcard">
     <header class="card__head"><h2>${icon('map')}Fälten på kartan</h2>${toggle}</header>
-    <div class="farmmap${usePhoto ? ' farmmap--photo' : ''}" data-map data-key="${usePhoto ? 'photo' : 'drawn'}-${n1(g.world.w)}x${n1(g.world.h)}" data-world="${[g.world.x, g.world.y, g.world.w, g.world.h].map(n1).join(' ')}">
+    <div class="farmmap${usePhoto ? ' farmmap--photo' : ''}" data-map data-key="${usePhoto ? 'photo' : 'drawn'}-${n1(g.world.w)}x${n1(g.world.h)}" data-world="${[g.world.x, g.world.y, g.world.w, g.world.h].map(n1).join(' ')}"${usePhoto ? ` data-origin="${g.origin.join(' ')}"` : ''}>
       ${svg}
       <div class="farmmap__tools">
         <button type="button" data-map-zoom="in" aria-label="Zooma in">${icon('plus')}</button>
@@ -452,6 +469,54 @@ function mapInfo(s, ui) {
 // --- Pan, zoom and tap -----------------------------------------------------
 
 /**
+ * Loads photo tiles for whatever part of the satellite map is in view, at a
+ * zoom level that matches the screen. A new layer goes on top and the old ones
+ * stay underneath until it has loaded, so the map never flashes empty.
+ * Returns a function to call with the visible rectangle (metres).
+ */
+function liveTiles(svg, pr, widthPx) {
+  let shown = '';
+  let timer = 0;
+  return (x, y, w, h) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const [lat] = pr.toLatLon([x + w / 2, y + h / 2]);
+      const metresPerPx = w / widthPx / Math.min(2, globalThis.devicePixelRatio || 1);
+      const z = Math.max(2, Math.min(19, Math.ceil(Math.log2((156543 * Math.cos((lat * Math.PI) / 180)) / metresPerPx))));
+      const pad = Math.max(w, h) * 0.25;
+      const tiles = tilesIn(pr, { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad }, z);
+      const key = `${z}:${tiles[0]?.href}:${tiles.at(-1)?.href}`;
+      if (key === shown || !tiles.length) return;
+      shown = key;
+
+      // A layer still loading is already out of date: only finished layers stay underneath.
+      svg.querySelectorAll('.map-photo[data-loading]').forEach((old) => old.remove());
+      const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      layer.setAttribute('class', 'map-photo');
+      layer.dataset.loading = '';
+      layer.innerHTML = tileImages(tiles);
+      [...svg.querySelectorAll('.map-photo')].at(-1).after(layer);
+      const dropOlder = () => {
+        if (!layer.isConnected) return;   // a newer layer has already replaced this one
+        delete layer.dataset.loading;
+        for (const old of svg.querySelectorAll('.map-photo')) {
+          if (old === layer) break;
+          old.remove();
+        }
+      };
+      const images = [...layer.querySelectorAll('image')];
+      let left = images.length;
+      const one = () => { if (--left === 0) dropOlder(); };
+      for (const img of images) {
+        img.addEventListener('load', one, { once: true });
+        img.addEventListener('error', one, { once: true });
+      }
+      setTimeout(dropOlder, 5000);
+    }, 120);
+  };
+}
+
+/**
  * Makes the map in `root` live. `onSelect(id, point)` is called on a tap: `id` is
  * the tapped field or pond (or null for open ground) and `point` the tap in the
  * map's metres, for maps where tapping places something. Safe to call again after
@@ -480,17 +545,31 @@ export function mountMap(root, onSelect) {
     Object.assign(view, { key: box.dataset.key, zoom: 1, cx: wx + ww / 2, cy: wy + wh / 2 });
   }
 
+  // A satellite map can be zoomed out to all of Sweden and panned anywhere; tiles
+  // follow the view. The drawn map only exists around the farm, so it stays put.
+  const origin = box.dataset.origin?.split(' ').map(Number);
+  const free = Boolean(origin);
+  const minZoom = free ? Math.min(1, base.w / PHOTO_WIDEST) : 1;
+  const maxZoom = free ? PHOTO_MAX_ZOOM : MAX_ZOOM;
+  const loadTiles = free ? liveTiles(svg, projector(origin[0], origin[1]), width) : null;
+
   const labels = [...svg.querySelectorAll('.map-lbl')];
   const scaleBar = box.querySelector('.farmmap__scale i');
   const scaleText = box.querySelector('.farmmap__scale span');
 
   const apply = () => {
-    view.zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom));
+    view.zoom = Math.min(maxZoom, Math.max(minZoom, view.zoom));
     const w = base.w / view.zoom;
     const h = base.h / view.zoom;
-    view.cx = Math.min(base.x + base.w - w / 2, Math.max(base.x + w / 2, view.cx));
-    view.cy = Math.min(base.y + base.h - h / 2, Math.max(base.y + h / 2, view.cy));
+    if (free) {
+      view.cx = Math.min(PHOTO_WIDEST, Math.max(-PHOTO_WIDEST, view.cx));
+      view.cy = Math.min(PHOTO_WIDEST, Math.max(-PHOTO_WIDEST, view.cy));
+    } else {
+      view.cx = Math.min(base.x + base.w - w / 2, Math.max(base.x + w / 2, view.cx));
+      view.cy = Math.min(base.y + base.h - h / 2, Math.max(base.y + h / 2, view.cy));
+    }
     svg.setAttribute('viewBox', `${n1(view.cx - w / 2)} ${n1(view.cy - h / 2)} ${n1(w)} ${n1(h)}`);
+    loadTiles?.(view.cx - w / 2, view.cy - h / 2, w, h);
 
     // Labels keep their size on screen. A name that does not fit its field is left out until zoomed in.
     const k = w / width; // metres per pixel
@@ -500,9 +579,9 @@ export function mountMap(root, onSelect) {
       el.classList.toggle('is-compact', fitPx < Number(el.dataset.name) + 12);
       el.classList.toggle('is-hidden', fitPx < 38);
     }
-    const metres = [10, 20, 50, 100, 200, 500].find((m) => m / k >= 56) || 500;
+    const metres = SCALE_STEPS.find((m) => m / k >= 56) || SCALE_STEPS.at(-1);
     scaleBar.style.width = `${Math.round(metres / k)}px`;
-    scaleText.textContent = `${metres} m`;
+    scaleText.textContent = metres >= 1000 ? `${metres / 1000} km` : `${metres} m`;
   };
 
   const toWorld = (clientX, clientY) => {
@@ -514,7 +593,7 @@ export function mountMap(root, onSelect) {
     const rect = box.getBoundingClientRect();
     const [x, y] = toWorld(clientX ?? rect.left + width / 2, clientY ?? rect.top + height / 2);
     const before = view.zoom;
-    view.zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom * factor));
+    view.zoom = Math.min(maxZoom, Math.max(minZoom, view.zoom * factor));
     const ratio = before / view.zoom;
     view.cx = x + (view.cx - x) * ratio;
     view.cy = y + (view.cy - y) * ratio;
@@ -584,7 +663,8 @@ export function mountMap(root, onSelect) {
         Object.assign(view, { zoom: 1, cx: wx + ww / 2, cy: wy + wh / 2 });
         apply();
       } else {
-        zoomAt(button.dataset.mapZoom === 'in' ? 1.6 : 1 / 1.6);
+        const step = free ? 2 : 1.6;
+        zoomAt(button.dataset.mapZoom === 'in' ? step : 1 / step);
       }
     };
   });

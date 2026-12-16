@@ -13,7 +13,7 @@
 
 import { CROPS, SOILS } from './crops.js';
 import { DEMO_DATE } from './defaults.js';
-import { PHOTO, projector, photoTiles, tileImages } from './map.js';
+import { PHOTO, projector, photoTiles, tileImages, photoBackdrop } from './map.js';
 import { SOURCES, SGU_CREDIT, soilFromSgu, mergeSoil, chooseSoil, unknownSoil, normalizeSoil } from './soil.js';
 import { icon } from './icons.js';
 import { fmt0, fmt1, escapeHtml as esc } from './util.js';
@@ -666,9 +666,9 @@ function mapBox(kind) {
   }
   if (ob.farmPoint && kind !== 'falt') layer += pin(pr.toXY(ob.farmPoint), kind === 'plats' ? '' : 'ob-pin--quiet');
 
-  return `<div class="farmmap farmmap--photo ob-map${ob.drawing ? ' is-drawing' : ''}" data-map data-key="ob-${kind}-${c.join(',')}" data-world="${[world.x, world.y, world.w, world.h].join(' ')}">
+  return `<div class="farmmap farmmap--photo ob-map${ob.drawing ? ' is-drawing' : ''}" data-map data-key="ob-${kind}-${c.join(',')}" data-world="${[world.x, world.y, world.w, world.h].join(' ')}" data-origin="${c[0]} ${c[1]}">
     <svg viewBox="${world.x} ${world.y} ${world.w} ${world.h}" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Satellitbild runt gården">
-      <rect x="${-3 * R}" y="${-3 * R}" width="${6 * R}" height="${6 * R}" fill="#4c5a37"/>
+      ${photoBackdrop}
       <g class="map-photo">${tileImages(photoTiles(pr, world, 0.3))}</g>${layer}
     </svg>
     <div class="farmmap__tools">
