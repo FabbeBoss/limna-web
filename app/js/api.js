@@ -97,6 +97,15 @@ export async function login(email, password) {
   return account();
 }
 
+/** Make an account and log in to it. Same answer as login(); the server gives it a farm of its own. */
+export async function register(email, password) {
+  const r = await call('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }), auth: false });
+  writeSession({ token: r.token, email: r.email, farmId: r.farmId, buoys: r.buoys || [] });
+  buoyLocked = false;
+  lastError = '';
+  return account();
+}
+
 /** Log out here and end the session on the server (best effort). */
 export async function logout() {
   const token = session?.token;

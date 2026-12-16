@@ -10,7 +10,7 @@ import { M3_PER_MM_HA } from './calc.js';
 import { clearCharts, mountCharts } from './charts.js';
 import { mountMap } from './map.js';
 import { weatherState, refreshWeather, dailySummary } from './weather.js';
-import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, logout, account, fetchFarm, saveFarm } from './api.js';
+import { apiState, startBuoy, syncLog, pushChanges, setApiUrl, setApiKey, fetchBlocks, login, register, logout, account, fetchFarm, saveFarm } from './api.js';
 import * as onboard from './onboard.js';
 import { icon } from './icons.js';
 import { clock, escapeHtml } from './util.js';
@@ -23,7 +23,7 @@ const copy = (x) => JSON.parse(JSON.stringify(x));
 let sent = { log: copy(state.log), config: JSON.stringify(state.config) };
 
 // Choices that only affect what is shown, not the farm's data.
-const ui = { pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi', liveMetric: 'ph', liveRange: '6' };
+const ui = { accountMode: 'login', pondMetric: 'lvl', pondRange: 'week', balanceRange: 'week', outlookRange: 'week', priceCrop: null, mapHeat: 'on', mapSelected: null, wxSource: 'smhi', liveMetric: 'ph', liveRange: '6' };
 
 const NAV = [
   { route: 'oversikt', label: 'Översikt', icon: 'home' },
@@ -33,7 +33,7 @@ const NAV = [
   { route: 'vader', label: 'Väder', icon: 'cloudsun' },
   { route: 'ekonomi', label: 'Ekonomi', icon: 'money' },
   { route: 'larm', label: 'Larm', icon: 'bell', extra: true },
-  { route: 'installningar', label: 'Inställningar', icon: 'settings', extra: true },
+  { route: 'konto', label: 'Mitt konto', icon: 'user', extra: true },
 ];
 
 /** The demo runs on the real date and clock; the simulation makes it play like midsummer. */
@@ -42,8 +42,12 @@ const demoNow = () => Date.now();
 // Pages reached from a button, not from the menu.
 const HIDDEN = { 'ny-gard': 'Lägg in din gård' };
 
+// Old addresses that still work.
+const ALIAS = { installningar: 'konto' };
+
 function currentRoute() {
-  const [route, param] = location.hash.replace(/^#\/?/, '').split('/');
+  const [raw, param] = location.hash.replace(/^#\/?/, '').split('/');
+  const route = ALIAS[raw] ?? raw;
   return { route: NAV.some((n) => n.route === route) || HIDDEN[route] ? route : 'oversikt', param };
 }
 
@@ -56,13 +60,13 @@ function renderShell(snapshot, route) {
     <span class="top__farm">${escapeHtml(snapshot.farm.name)}</span>
     <a class="iconbtn" href="#/larm" aria-label="Larm${alarmCount ? `, ${alarmCount} aktiva` : ''}"${route === 'larm' ? ' aria-current="page"' : ''}>
       ${icon('bell')}${alarmCount ? `<span class="badge">${alarmCount}</span>` : ''}</a>
-    <a class="iconbtn" href="#/installningar" aria-label="Inställningar"${route === 'installningar' ? ' aria-current="page"' : ''}>${icon('settings')}</a>`;
+    <a class="acctbtn${account() ? ' is-in' : ''}" href="#/konto"${route === 'konto' ? ' aria-current="page"' : ''}>${icon('user')}<span>${account() ? 'Mitt konto' : 'Logga in'}</span></a>`;
 
   document.getElementById('nav').innerHTML = `
     <a class="brand brand--side" href="#/oversikt" aria-label="LIMNA, till översikten"><i class="brand__ic" aria-hidden="true"></i><i class="brand__wm" aria-hidden="true"></i></a>
     <span class="nav__farm">${escapeHtml(snapshot.farm.name)}</span>
-    ${NAV.map((n) => `<a class="nav__item${n.extra ? ' nav__item--extra' : ''}" href="#/${n.route}"${n.route === route ? ' aria-current="page"' : ''}>
-      ${icon(n.icon)}<span>${n.label}</span>${n.route === 'larm' && alarmCount ? `<span class="badge">${alarmCount}</span>` : ''}
+    ${NAV.map((n) => `<a class="nav__item${n.extra ? ' nav__item--extra' : ''}${n.route === 'konto' ? ` nav__item--acct${account() ? ' is-in' : ''}` : ''}" href="#/${n.route}"${n.route === route ? ' aria-current="page"' : ''}>
+      ${icon(n.icon)}<span>${n.route === 'konto' && !account() ? 'Logga in' : n.label}</span>${n.route === 'larm' && alarmCount ? `<span class="badge">${alarmCount}</span>` : ''}
     </a>`).join('')}`;
 
   // Quiet when all is well: the line only shows when the buoy has gone silent.
@@ -97,7 +101,7 @@ function render({ keepScroll = true } = {}) {
   else if (route === 'ekonomi') html = views.economy(snapshot, ui);
   else if (route === 'vader') html = weatherView(snapshot);
   else if (route === 'larm') html = views.alarms(snapshot);
-  else if (route === 'installningar') html = views.settings(snapshot, state.demo, apiState(), loginState());
+  else if (route === 'konto') html = views.settings(snapshot, state.demo, apiState(), loginState());
   else if (route === 'ny-gard') html = onboard.view();
   else html = views.overview(snapshot);
   view.innerHTML = html;
@@ -223,9 +227,9 @@ function saveLog() {
 }
 
 document.addEventListener('submit', (ev) => {
-  if (ev.target.dataset.form === 'login') {
+  if (ev.target.dataset.form === 'login' || ev.target.dataset.form === 'register') {
     ev.preventDefault();
-    onLogin(ev.target);
+    onLogin(ev.target, ev.target.dataset.form === 'register');
     return;
   }
   if (ev.target.dataset.form === 'ob-search') {
@@ -299,6 +303,10 @@ document.addEventListener('click', (ev) => {
     state.demo.scenario = el.dataset.value;
     state.log = []; // ticked-off irrigations belong to the scenario they were made in
     commit();
+  } else if (action === 'account-mode') {
+    ui.accountMode = el.dataset.value;
+    loginMsg = '';
+    render();
   } else if (action === 'logout') {
     onLogout();
   } else if (action === 'reset' && state.account) {
@@ -433,17 +441,25 @@ async function syncNow() {
 const BEFORE_LOGIN = 'limna.demo.beforeLogin';
 let loginMsg = '';
 let loggingIn = false;
+let justJoined = false;
+let loginEmail = '';   // show a welcome after sign-up
 
-async function onLogin(form) {
+async function onLogin(form, isNew = false) {
   if (loggingIn) return;
   const email = form.querySelector('[name=email]').value.trim();
   const password = form.querySelector('[name=password]').value;
   if (!email || !password) return;
+  loginEmail = email;   // kept in the field when the form is drawn again
+  if (isNew && password !== form.querySelector('[name=password2]').value) {
+    loginMsg = 'Lösenorden är inte lika.';
+    return render();
+  }
   loggingIn = true;
   loginMsg = '';
   render();
   try {
-    const acc = await login(email, password);
+    const acc = isNew ? await register(email, password) : await login(email, password);
+    justJoined = isNew;
     const r = await fetchFarm(acc.farmId);
     let config;
     let log = [];
@@ -469,7 +485,7 @@ async function onLogin(form) {
     sent = { log: copy(state.log), config: JSON.stringify(state.config) };
     connect();
   } catch (err) {
-    loginMsg = err.message === 'no api' ? 'Ingen server är vald.' : err.message || 'Inloggningen gick inte.';
+    loginMsg = err.message === 'no api' ? 'Ingen server är vald.' : err.message || (isNew ? 'Kontot gick inte att skapa.' : 'Inloggningen gick inte.');
   } finally {
     loggingIn = false;
     render();
@@ -477,6 +493,8 @@ async function onLogin(form) {
 }
 
 async function onLogout() {
+  justJoined = false;
+  ui.accountMode = 'login';   // back here, it is to log in again
   await logout();
   leaveAccount();
 }
@@ -497,7 +515,7 @@ function leaveAccount() {
   connect();
 }
 
-export const loginState = () => ({ busy: loggingIn, message: loginMsg });
+export const loginState = () => ({ busy: loggingIn, message: loginMsg, mode: ui.accountMode, joined: justJoined, email: loginEmail });
 
 async function connect() {
   synced = false;
