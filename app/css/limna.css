@@ -422,7 +422,8 @@ a.glance__row:hover b { color: var(--ink-2); }
 
 /* One status signal: a dot. Filled only when something needs doing. */
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
-.dot--warn { background: var(--warn-solid); border-color: var(--warn-solid); }
+/* Gold alone is 2:1 against the card; the dark rim lifts the dot over 3:1 (WCAG 1.4.11). */
+.dot--warn { background: var(--warn-solid); border-color: var(--warn); }
 .dot--bad { background: var(--bad); border-color: var(--bad); }
 
 /* --- Buttons --------------------------------------------------------------- */
@@ -561,7 +562,22 @@ a.glance__row:hover b { color: var(--ink-2); }
 .risk { color: var(--bad); }
 
 details.behind { margin-top: 16px; border-top: 1px solid var(--line); }
-details.behind summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; color: var(--ink); cursor: pointer; }
+/* A fold must look like something you can press: a chevron that turns and an
+   underlined label, as in GOV.UK's details component. Plain bold text does not
+   read as a button for people who rarely use apps. */
+details.behind summary {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; list-style: none;
+  font-weight: 600; color: var(--ink); cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+details.behind summary::-webkit-details-marker { display: none; }
+details.behind summary::before {
+  content: ""; flex: none; width: 8px; height: 8px; margin: -3px 2px 0 4px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform 0.2s var(--ease);
+}
+details.behind[open] > summary::before { transform: rotate(45deg); margin-top: -6px; }
+details.behind summary:hover { text-decoration-thickness: 2px; }
 details.behind--card { margin-top: 0; border-top: 1px solid var(--line); }
 details.behind--card summary { min-height: 30px; }
 
