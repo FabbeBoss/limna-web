@@ -18,6 +18,23 @@ const PUMP_START_HOUR = 22;
 export const HARD_WIND_MS = 8;
 const WARM_WATER_C = 22;
 
+/**
+ * The pond's badge in words: the reason for the status, not just "keep an eye".
+ * Same wording as the overview ("Räcker ca 11 dygn"), so the farmer sees one answer.
+ */
+export function pondStatusText(status, { level, usable, capacity, daysLeft }, pond, th) {
+  if (status === 'ok') return 'Gott om vatten';
+  const days = Math.floor(daysLeft);
+  const daysText = days < 1 ? 'Räcker mindre än ett dygn' : `Räcker ca ${fmt0(days)} dygn`;
+  if (status === 'bad') {
+    if (level < pond.hMin + th.levelMarginM) return 'Nära pumpens lägsta nivå';
+    if (daysLeft < th.pondDaysCritical) return daysText;
+    return 'Nästan tomt';
+  }
+  if (daysLeft < th.pondDaysWarn) return daysText;
+  return 'Under en tredjedel kvar';
+}
+
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const mean = (xs) => (xs.length ? sum(xs) / xs.length : 0);
 const worst = (...statuses) => (statuses.includes('bad') ? 'bad' : statuses.includes('warn') ? 'warn' : 'ok');
@@ -120,6 +137,7 @@ function buildPond(config, sim, userLog, today, now, live) {
   let status = 'ok';
   if (usable / capacity < 0.15 || daysLeft < th.pondDaysCritical || level < pond.hMin + th.levelMarginM) status = 'bad';
   else if (daysLeft < th.pondDaysWarn || usable / capacity < 0.3) status = 'warn';
+  const statusText = pondStatusText(status, { level, usable, capacity, daysLeft }, pond, th);
 
   const withVolume = (points) => points.map((p) => ({ ...p, vol: calc.pondVolume(p.lvl, pond) }));
   const series = {
@@ -154,6 +172,7 @@ function buildPond(config, sim, userLog, today, now, live) {
     daysLeft,
     emptyDate,
     status,
+    statusText,
     balance: { week: addUp(lastWeek, soFarToday), season: addUp(season, soFarToday) },
     series,
     quality: [...waterQuality({ ...latest, temp: waterTemp(latest, real) }, dayMinDo, th), ...liveQuality(real)],

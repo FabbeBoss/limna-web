@@ -343,11 +343,11 @@ export function pond(s, ui) {
 
   return `<div class="grid grid--two">
     <section class="card card--span">
-      <header class="card__head"><h1>${esc(p.name)}</h1>${pill(p.status)}</header>
+      <header class="card__head"><h1>${esc(p.name)}</h1>${pill(p.status, p.statusText)}</header>
       <div class="pondtop">
         <div>
           <p class="big">${fmtM3(p.usable)} <small>m³ användbart vatten</small></p>
-          <p class="card__line"><b>${fmt0(p.usableShare * 100)} %</b> av det pumpen kan nå. ${pondDaysText(p)}.</p>
+          <p class="card__line"><b>${fmt0(p.usableShare * 100)} %</b> av det pumpen kan nå.${p.statusText.startsWith('Räcker') ? '' : ` ${pondDaysText(p)}.`}</p>
           <p class="card__line">${forecast}</p>
           ${p.tickedM3 > 0 ? `<p class="hint">${fmtM3(p.tickedM3)} m³ avbockad bevattning är avdragen från senaste mätningen.</p>` : ''}
         </div>

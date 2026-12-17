@@ -438,7 +438,7 @@ const seg = (key, current, options) =>
 function mapInfo(s, ui) {
   if (ui.mapSelected === 'pond') {
     const p = s.pond;
-    const word = { ok: 'Bra', warn: 'Håll koll', bad: 'Åtgärd krävs' }[p.status];
+    const word = esc(p.statusText);
     return `<div class="mapinfo">
       <div class="mapinfo__head"><b>${esc(p.name)}</b><span class="pill pill--${p.status}">${icon(p.status)}<span>${word}</span></span></div>
       <p>${fmtM3(p.usable)} m³ användbart vatten, ${fmt0(p.usableShare * 100)} % kvar. Nivå ${fmt2(p.level)} m.</p>
