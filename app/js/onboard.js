@@ -13,7 +13,7 @@
 
 import { CROPS, SOILS } from './crops.js';
 import { DEMO_DATE } from './defaults.js';
-import { PHOTO, projector, photoTiles, tileImages } from './map.js';
+import { PHOTO, projector, photoBackdrop } from './map.js';
 import { SOURCES, SGU_CREDIT, soilFromSgu, mergeSoil, chooseSoil, unknownSoil, normalizeSoil } from './soil.js';
 import { icon } from './icons.js';
 import { fmt0, fmt1, escapeHtml as esc } from './util.js';
@@ -60,7 +60,10 @@ const blank = () => ({
 function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-    if (d && Array.isArray(d.fields)) return { ...blank(), ...d, searching: false, locating: false, soilLoading: false, results: [] };
+    if (d && Array.isArray(d.fields)) {
+      const blocks = d.blocks?.status === 'ok' ? { ...d.blocks, more: false } : blank().blocks;
+      return { ...blank(), ...d, blocks, searching: false, locating: false, soilLoading: false, results: [] };
+    }
   } catch {
     // Blocked storage or a broken draft: start over.
   }
@@ -192,7 +195,7 @@ async function loadBlocks() {
   ob.blocks = { status: 'loading', list: [], for: key, error: '' };
   try {
     const res = await ctx.fetchBlocks(lat, lon, BLOCK_RADIUS);
-    ob.blocks = { status: 'ok', list: res.blocks || [], for: key, error: '' };
+    ob.blocks = { status: 'ok', list: res.blocks || [], for: key, error: '', areas: [{ x: 0, y: 0, r: BLOCK_RADIUS }] };
   } catch (err) {
     ob.blocks = {
       status: 'error', list: [], for: key,
@@ -201,6 +204,52 @@ async function loadBlocks() {
         : 'Jordbruksverkets åkerblock gick inte att hämta just nu. Rita fälten själv, eller försök igen.',
     };
   }
+  if (step() === 'falt') ctx.render();
+}
+
+// The server gives blocks at most this far from a point, so a wider view shows only what is loaded.
+const BLOCK_MAX = 1500;
+
+/**
+ * The guide's map was moved. On the field step, offer a button that fetches the
+ * blocks in view when the view has left what is loaded. Fetching waits for the
+ * tap, so moving the map costs no data.
+ */
+export function onMapView(rect) {
+  // Opened straight on this step (a reload, an old draft): fetch the blocks round the farm first.
+  if (ob && step() === 'falt' && ob.farmPoint && ob.blocks.status === 'idle') return loadBlocks();
+  if (!ob || step() !== 'falt' || !ob.farmPoint || ob.blocks.status !== 'ok' || ob.blocks.more) return;
+  const half = Math.max(rect.w, rect.h) / 2;
+  const x = rect.x + rect.w / 2;
+  const y = rect.y + rect.h / 2;
+  const areas = ob.blocks.areas || [];
+  // A little slack: a tall phone map shows a strip more than was fetched round the farm.
+  const covered = areas.some((q) => Math.abs(x - q.x) + half <= q.r * 1.25 && Math.abs(y - q.y) + half <= q.r * 1.25);
+  const need = covered ? '' : half > BLOCK_MAX ? 'far' : 'here';
+  ob.blocks.want = { x, y, r: Math.min(BLOCK_MAX, Math.max(900, half * 1.4)) };
+  if (need !== (ob.blocks.need || '')) {
+    ob.blocks.need = need;
+    ctx.render();
+  }
+}
+
+async function moreBlocks() {
+  const { x, y, r } = ob.blocks.want;
+  const key = ob.blocks.for;
+  const [lat, lon] = projector(ob.farmPoint[0], ob.farmPoint[1]).toLatLon([x, y]);
+  ob.blocks.more = true;
+  ctx.render();
+  try {
+    const res = await ctx.fetchBlocks(lat, lon, r);
+    if (ob.blocks.for !== key) return;
+    const have = new Set(ob.blocks.list.map((q) => q.id));
+    ob.blocks.list.push(...(res.blocks || []).filter((q) => !have.has(q.id)));
+    ob.blocks.areas = [...(ob.blocks.areas || []), { x, y, r }];
+    ob.blocks.need = '';
+  } catch {
+    ob.blocks.need = 'failed';
+  }
+  ob.blocks.more = false;
   if (step() === 'falt') ctx.render();
 }
 
@@ -388,6 +437,8 @@ export function onAction(el) {
   } else if (a === 'ob-remove') {
     ob.fields.splice(i, 1);
     changed();
+  } else if (a === 'ob-blocks-here') {
+    moreBlocks();
   } else if (a === 'ob-blocks-retry') {
     ob.blocks.for = '';
     loadBlocks();
@@ -485,7 +536,7 @@ export function view() {
     ${body}
     ${ob.error ? `<p class="ob-error" role="alert">${icon('warn')}<span>${esc(ob.error)}</span></p>` : ''}
     <div class="ob-nav">
-      ${ob.step > 0 ? `<button type="button" class="btn btn--ghost" data-action="ob-back">${icon('back')}Tillbaka</button>` : '<a class="btn btn--ghost" href="#/installningar">Avbryt</a>'}
+      ${ob.step > 0 ? `<button type="button" class="btn btn--ghost" data-action="ob-back">${icon('back')}Tillbaka</button>` : '<a class="btn btn--ghost" href="#/konto">Avbryt</a>'}
       ${last
         ? `<button type="button" class="btn btn--primary" data-action="ob-save">${icon('check')}Spara gården</button>`
         : `<button type="button" class="btn btn--primary" data-action="ob-next">Nästa${icon('chevron')}</button>`}
@@ -632,7 +683,7 @@ function doneStep() {
       <button type="button" class="linkbtn" data-action="ob-goto" data-step="3">Ändra jordart</button></div>
   </section>
   <section class="card card--demo">
-    <p class="card__line">När du sparar ersätter din gård demogården i appen. Väder och råd räknas på dina fält. Markfukten och dammens nivå är simulerade tills givarna och bojen sitter ute. Demogården kan du ta tillbaka under Inställningar, Återställ demon.</p>
+    <p class="card__line">När du sparar ersätter din gård demogården i appen. Väder och råd räknas på dina fält. Markfukten och dammens nivå är simulerade tills givarna och bojen sitter ute. Demogården kan du ta tillbaka under Mitt konto, Demoläge.</p>
   </section>`;
 }
 
@@ -666,19 +717,30 @@ function mapBox(kind) {
   }
   if (ob.farmPoint && kind !== 'falt') layer += pin(pr.toXY(ob.farmPoint), kind === 'plats' ? '' : 'ob-pin--quiet');
 
-  return `<div class="farmmap farmmap--photo ob-map${ob.drawing ? ' is-drawing' : ''}" data-map data-key="ob-${kind}-${c.join(',')}" data-world="${[world.x, world.y, world.w, world.h].join(' ')}">
+  return `<div class="farmmap farmmap--photo ob-map${ob.drawing ? ' is-drawing' : ''}" data-map data-key="ob-${kind}-${c.join(',')}" data-world="${[world.x, world.y, world.w, world.h].join(' ')}" data-origin="${c[0]} ${c[1]}">
     <svg viewBox="${world.x} ${world.y} ${world.w} ${world.h}" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Satellitbild runt gården">
-      <rect x="${-3 * R}" y="${-3 * R}" width="${6 * R}" height="${6 * R}" fill="#4c5a37"/>
-      <g class="map-photo">${tileImages(photoTiles(pr, world, 0.3))}</g>${layer}
+      ${photoBackdrop}
+      <g class="map-photo"></g>${layer}
     </svg>
     <div class="farmmap__tools">
       <button type="button" data-map-zoom="in" aria-label="Zooma in">${icon('plus')}</button>
       <button type="button" data-map-zoom="out" aria-label="Zooma ut">${icon('minus')}</button>
       <button type="button" data-map-zoom="reset" aria-label="Visa hela kartan">${icon('expand')}</button>
     </div>
+    ${kind === 'falt' ? blocksButton() : ''}
     <div class="farmmap__scale" aria-hidden="true"><i></i><span></span></div>
     <span class="farmmap__note">${kind === 'falt' && ob.blocks.status === 'ok' ? 'Gränser: Jordbruksverket · ' : ''}${PHOTO.credit}</span>
   </div>`;
+}
+
+function blocksButton() {
+  const b = ob.blocks;
+  if (b.status !== 'ok' || ob.drawing) return '';
+  if (b.more) return '<button type="button" class="ob-mapbtn" disabled>Hämtar åkerblock…</button>';
+  if (b.need === 'far') return '<span class="ob-mapbtn">Zooma in för åkerblock</span>';
+  if (b.need === 'here') return `<button type="button" class="ob-mapbtn" data-action="ob-blocks-here">${icon('field')}Hämta åkerblock här</button>`;
+  if (b.need === 'failed') return `<button type="button" class="ob-mapbtn" data-action="ob-blocks-here">Gick inte, försök igen</button>`;
+  return '';
 }
 
 // Marks keep their size on screen: mountMap() scales everything with class map-lbl

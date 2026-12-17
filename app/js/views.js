@@ -11,7 +11,7 @@ import { symbolText, symbolIcon, localParts } from './weather.js';
 import { RAIN_HOLD_MM, EFFECTIVE_RAIN_MIN_MM } from './calc.js';
 import { HARD_WIND_MS } from './model.js';
 import {
-  DAY_MS, localMidnight, fmt0, fmt1, fmt2, fmtKr, fmtM3, fmtHours, weekdayShort,
+  DAY_MS, dayNum, localMidnight, fmt0, fmt1, fmt2, fmtKr, fmtM3, fmtHours, weekdayShort,
   dateShort, dateLong, relNight, clock, ago, weekday, listAnd, escapeHtml as esc,
 } from './util.js';
 
@@ -69,7 +69,7 @@ const facts = (rows) =>
 
 // --- Översikt --------------------------------------------------------------
 
-export function overview(s) {
+export function overview(s, farmDays = null) {
   // One question: do I water tonight, and where? The answer and one button come first;
   // everything else is a single line that leads on, and colour only where something needs doing.
   const { pond: p, plan, headline: h } = s;
@@ -124,7 +124,7 @@ export function overview(s) {
   const glance = `<ul class="glance">
     ${glanceRow('#/damm', p.status, 'Dammen', pondGlance(p))}
     ${glanceRow('#/aker', worst(s.fields.map((f) => f.status)), 'Fälten', fieldsGlance(s.fields))}
-    ${glanceRow('#/vader', 'ok', 'Väder', weatherGlance(s.weather.forecast))}
+    ${glanceRow('#/vader', 'ok', 'Väder', farmDays?.length ? `${weatherGlance(farmDays, s.today)}, vid gården` : `Demo: ${weatherGlance(s.weather.forecast, s.today)}`)}
   </ul>`;
 
   return `<div class="home">${alarms}${answer}${glance}</div>`;
@@ -154,13 +154,15 @@ function fieldsGlance(fields) {
   return parts.length ? parts.join(', ') : 'Alla har vatten';
 }
 
-function weatherGlance(forecast) {
-  const i = forecast.findIndex((w) => w.rain >= 1);
-  if (i < 0) return 'Inget regn i sikte';
-  const mm = `${fmt0(forecast[i].rain)} mm`;
-  if (i === 0) return `Regn i dag, ${mm}`;
-  if (i === 1) return `Regn i morgon, ${mm}`;
-  return `Regn på ${weekday(forecast[i].date)}, ${mm}`;
+/** The first day with rain, from SMHI's days for the farm or the demo's. Days are counted from today's date. */
+function weatherGlance(forecast, today) {
+  const day = forecast.find((w) => w.rain >= 1);
+  if (!day) return 'Inget regn i sikte';
+  const mm = `${fmt0(day.rain)} mm`;
+  const ahead = dayNum(day.date) - dayNum(today);
+  if (ahead <= 0) return `Regn i dag, ${mm}`;
+  if (ahead === 1) return `Regn i morgon, ${mm}`;
+  return `Regn på ${weekday(day.date)}, ${mm}`;
 }
 
 function fieldsPill(fields) {
@@ -785,13 +787,13 @@ export function alarms(s) {
         ['Bojen tyst', `ingen mätning på ${fmt0(th.silentMin)} min`],
         ['Lågt batteri', `under ${fmt0(th.battLow)} %`],
       ])}
-      <a class="btn btn--ghost" href="#/installningar">Ändra gränserna ${icon('chevron')}</a>
+      <a class="btn btn--ghost" href="#/konto">Ändra gränserna ${icon('chevron')}</a>
       <p class="hint">Pushnotiser till mobilen kommer i en senare version. Tills dess visas larmen här och på översikten.</p>
     </section>
   </div>`;
 }
 
-// --- Inställningar ---------------------------------------------------------
+// --- Mitt konto ------------------------------------------------------------
 
 const num = (label, path, value, unit, hint = '') => `<label class="fld">
   <span class="fld__label">${label}</span>
@@ -817,42 +819,112 @@ function apiPill(api) {
   return pill('warn', 'Ingen kontakt');
 }
 
-export function settings(s, demo, api = { status: 'off', url: '' }) {
+function accountCard(api, login) {
+  const acc = api.account;
+  if (acc) {
+    return `<section class="card" id="konto">
+      <header class="card__head"><h2>Konto</h2>${pill('ok', 'Inloggad')}</header>
+      ${login.joined ? '<p class="card__line"><b>Välkommen!</b> Kontot är skapat. Lägg in din gård nedan, så räknar appen på dina egna fält.</p>' : ''}
+      <p class="card__line">Inloggad som <b>${esc(acc.email)}</b>. Gården sparas på servern, så du ser samma sak på alla dina enheter.
+        ${acc.buoys.length ? `Boj: <b>${acc.buoys.map(esc).join(', ')}</b>.` : 'Ingen boj är kopplad till kontot än. Vi kopplar den när den är på plats.'}</p>
+      <button type="button" class="btn btn--ghost" data-action="logout">Logga ut</button>
+    </section>`;
+  }
+  if (login.pending) {
+    return `<section class="card" id="konto">
+      <header class="card__head"><h2>Kolla din mejl</h2>${pill('warn', 'Inte bekräftat')}</header>
+      <p class="card__line">Vi har skickat en länk till <b>${esc(login.pending)}</b>. Klicka på den för att bekräfta kontot, så loggas du in. Länken gäller i två dygn.</p>
+      <p class="hint">Inget mejl? Titta i skräpposten, eller skicka ett nytt.</p>
+      ${login.resent ? '<p class="card__line" role="status"><b>Nytt mejl skickat.</b></p>' : ''}
+      ${login.message ? `<p class="card__line" role="alert"><b>${esc(login.message)}</b></p>` : ''}
+      <div class="ob-row">
+        <button type="button" class="btn btn--ghost" data-action="resend-verify">Skicka nytt mejl</button>
+        <button type="button" class="btn btn--ghost" data-action="account-mode" data-value="register">Fel adress? Börja om</button>
+      </div>
+      <button type="button" class="linkbtn" data-action="account-mode" data-value="login">Redan bekräftat? Logga in</button>
+    </section>`;
+  }
+  const isNew = login.mode === 'register';
+  return `<section class="card" id="konto">
+    <div class="seg acct__seg" role="group" aria-label="Logga in eller skapa konto">
+      <button type="button" class="seg__btn" data-action="account-mode" data-value="login" aria-pressed="${!isNew}">Logga in</button>
+      <button type="button" class="seg__btn" data-action="account-mode" data-value="register" aria-pressed="${isNew}">Skapa konto</button>
+    </div>
+    <p class="card__line">${isNew
+      ? 'Ett konto är gratis. Din gård sparas då på servern och följer med till alla dina enheter. Du får ett mejl med en länk som bekräftar adressen. Bojen kopplar vi till kontot när den är på plats.'
+      : 'Med ett konto ser du din gård och bojens riktiga mätvärden. Utan inloggning visar appen en demo med simulerade värden.'}</p>
+    <form class="form" data-form="${isNew ? 'register' : 'login'}">
+      <label class="fld"><span class="fld__label">E-post</span>
+        <span class="fld__in"><input type="email" name="email" autocomplete="${isNew ? 'email' : 'username'}" inputmode="email" value="${esc(login.email || '')}" required></span></label>
+      <label class="fld"><span class="fld__label">Lösenord</span>
+        <span class="fld__in"><input type="password" name="password" autocomplete="${isNew ? 'new-password' : 'current-password'}"${isNew ? ' minlength="10"' : ''} required></span>
+        ${isNew ? '<span class="fld__hint">Minst 10 tecken.</span>' : ''}</label>
+      ${isNew ? `<label class="fld"><span class="fld__label">Lösenordet igen</span>
+        <span class="fld__in"><input type="password" name="password2" autocomplete="new-password" minlength="10" required></span></label>` : ''}
+      ${login.message ? `<p class="card__line" role="alert"><b>${esc(login.message)}</b></p>` : ''}
+      ${login.needsVerify ? (login.resent
+        ? '<p class="card__line" role="status"><b>Nytt mejl skickat.</b> Klicka på länken i det.</p>'
+        : '<button type="button" class="btn btn--ghost" data-action="resend-verify">Skicka nytt mejl</button>') : ''}
+      <button type="submit" class="btn btn--primary"${login.busy ? ' disabled' : ''}>${login.busy
+        ? (isNew ? 'Skapar kontot…' : 'Loggar in…')
+        : (isNew ? 'Skapa konto' : 'Logga in')}</button>
+    </form>
+  </section>`;
+}
+
+/** The page the link in the e-mail opens. */
+export function verifyPage(v) {
+  return `<div class="pagehead"><h1>Bekräfta e-post</h1></div>
+  <div class="stack"><section class="card">
+    ${v.message
+      ? `<p class="card__line" role="alert"><b>${esc(v.message)}</b></p>
+        <a class="btn btn--primary" href="#/konto">Till Mitt konto${icon('chevron')}</a>`
+      : '<p class="card__line" role="status">Bekräftar kontot och loggar in…</p>'}
+  </section></div>`;
+}
+
+/** A section folded shut until opened: the settings that are not needed every day. */
+const fold = (title, body, extra = '') => `<details class="card fold">
+    <summary class="fold__head"><h2>${title}</h2>${extra}${icon('chevron', 'fold__chev')}</summary>
+    ${body}
+  </details>`;
+
+export function settings(s, demo, api = { status: 'off', url: '' }, login = { busy: false, message: '' }) {
   const c = s.config;
   const cropOptions = Object.entries(CROPS).map(([id, crop]) => [id, crop.name]);
   const soilOptions = Object.entries(SOILS).map(([id, soil]) => [id, soil.name]);
 
-  return `<div class="pagehead"><h1>Inställningar</h1></div>
-  <div class="stack">
-    <section class="card card--demo">
-      <header class="card__head"><h2>Demoläge</h2><span class="tag">Simulerad data</span></header>
+  const demoBody = `
       <p class="card__line">${s.pond.live ? 'Utom bojens värden, märkta Från bojen, är all data i appen simulerad' : 'All data i appen är simulerad'} och spelas upp på ${dateLong(s.today)}. Välj ett läge att visa:</p>
       <div class="scenarios">${Object.entries(SCENARIOS).map(([id, scn]) => `<button type="button" class="scenario" data-action="scenario" data-value="${id}" aria-pressed="${id === demo.scenario}">
         <b>${scn.name}</b><span>${scn.desc}</span>
       </button>`).join('')}</div>
       <label class="check"><input type="checkbox" data-demo="silent"${demo.silent ? ' checked' : ''}><span><b>Bojen är tyst</b> Ingen mätning på tre timmar. Appen visar senast kända värden.</span></label>
       <label class="check"><input type="checkbox" data-demo="lowBattery"${demo.lowBattery ? ' checked' : ''}><span><b>Lågt batteri i bojen</b></span></label>
-      <button type="button" class="btn btn--ghost" data-action="reset">${icon('undo')}Återställ demon</button>
-    </section>
+      <button type="button" class="btn btn--ghost" data-action="reset">${icon('undo')}Återställ demon</button>`;
 
-    <section class="card">
-      <header class="card__head"><h2>Server</h2>${apiPill(api)}</header>
+  const serverBody = `
       <p class="card__line">${api.status === 'online'
         ? api.error
           ? `${esc(api.error)} Bojens mätvärden visas, men bevattningsloggen sparas bara i den här webbläsaren.`
           : api.hasKey
             ? 'Appen hämtar bojens mätvärden från servern och sparar bevattningsloggen där, så att alla mobiler på gården ser samma sak.'
-            : 'Appen hämtar bojens mätvärden från servern. Utan nyckel sparas bevattningsloggen bara i den här webbläsaren.'
+            : api.buoyLocked
+              ? 'Servern svarar. Logga in för att se bojens mätvärden och spara gården där.'
+              : 'Appen hämtar bojens mätvärden från servern. Utan inloggning sparas bevattningsloggen bara i den här webbläsaren.'
         : api.status === 'off'
           ? 'Ingen server är vald. Appen visar simulerade mätvärden och sparar bara i den här webbläsaren.'
           : `${esc(api.error || 'Ingen kontakt med servern än.')} Appen fortsätter med simulerade mätvärden och sparar i webbläsaren tills servern svarar.`}</p>
       <div class="form"><label class="fld"><span class="fld__label">Serverns adress</span>
         <span class="fld__in"><input type="url" inputmode="url" data-api-url value="${esc(api.url)}" placeholder="http://localhost:8000"></span>
         <span class="fld__hint">Lämna tomt för att bara använda demon.</span></label>
-        <label class="fld"><span class="fld__label">Gårdens nyckel</span>
-        <span class="fld__in"><input type="password" autocomplete="off" data-api-key placeholder="${api.hasKey ? 'Sparad i den här webbläsaren' : ''}"></span>
-        <span class="fld__hint">Behövs bara för att spara bevattningsloggen på servern.</span></label></div>
-    </section>
+        <label class="fld"><span class="fld__label">Utvecklarnyckel</span>
+        <span class="fld__in"><input type="password" autocomplete="off" data-api-key placeholder="${api.hasKey && !api.account ? 'Sparad i den här webbläsaren' : ''}"></span>
+        <span class="fld__hint">Bara för oss som bygger LIMNA. Vanliga användare loggar in ovan.</span></label></div>`;
+
+  return `<div class="pagehead"><h1>Mitt konto</h1></div>
+  <div class="stack">
+    ${accountCard(api, login)}
 
     <section class="card">
       <header class="card__head"><h2>Gård</h2></header>
@@ -861,19 +933,17 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
       <p class="hint">Hitta gården på satellitkartan, välj fälten ur Jordbruksverkets åkerblock och ange gröda, jord och damm.</p>
     </section>
 
-    <section class="card">
-      <header class="card__head"><h2>Damm</h2></header>
+    <h2 class="stack__title">Inställningar</h2>
+    ${fold('Damm', `
       <div class="form">
         ${num('Bottenarea', 'pond.a0', c.pond.a0, 'm²')}
         ${num('Area vid full nivå', 'pond.aMax', c.pond.aMax, 'm²')}
         ${num('Djup vid full nivå', 'pond.depth', c.pond.depth, 'm')}
         ${num('Lägsta nivå pumpen når', 'pond.hMin', c.pond.hMin, 'm')}
       </div>
-      <p class="hint">Full damm rymmer ${fmtM3(s.pond.fullVolume)} m³, varav ${fmtM3(s.pond.capacity)} m³ går att pumpa.</p>
-    </section>
+      <p class="hint">Full damm rymmer ${fmtM3(s.pond.fullVolume)} m³, varav ${fmtM3(s.pond.capacity)} m³ går att pumpa.</p>`)}
 
-    <section class="card">
-      <header class="card__head"><h2>Fält</h2></header>
+    ${fold('Fält', `
       ${c.fields.map((f, i) => `<details class="fieldform"${c.fields.length === 1 ? ' open' : ''}>
         <summary><b>${esc(f.name)}</b><span>${esc(CROPS[f.crop].name)} · ${fmt1(f.areaHa)} ha</span></summary>
         <div class="form">
@@ -888,11 +958,9 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
         </div>
         <button type="button" class="btn btn--ghost btn--danger" data-action="remove-field" data-index="${i}">${icon('trash')}Ta bort fältet</button>
       </details>`).join('')}
-      <button type="button" class="btn btn--ghost" data-action="add-field">${icon('plus')}Lägg till fält</button>
-    </section>
+      <button type="button" class="btn btn--ghost" data-action="add-field">${icon('plus')}Lägg till fält</button>`, `<span class="fold__sum">${c.fields.length} st</span>`)}
 
-    <section class="card">
-      <header class="card__head"><h2>Pump och priser</h2></header>
+    ${fold('Pump och priser', `
       <div class="form">
         ${num('Pumpens flöde', 'pump.flowM3h', c.pump.flowM3h, 'm³/h')}
         ${num('Pumpens effekt', 'pump.powerKw', c.pump.powerKw, 'kW')}
@@ -900,11 +968,9 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
         ${num('Största giva per tillfälle', 'pump.maxDoseMm', c.pump.maxDoseMm, 'mm')}
         ${num('Elpris', 'prices.elKrKwh', c.prices.elKrKwh, 'kr/kWh')}
         ${num('Vattenavgift', 'prices.waterFeeKrM3', c.prices.waterFeeKrM3, 'kr/m³')}
-      </div>
-    </section>
+      </div>`)}
 
-    <section class="card">
-      <header class="card__head"><h2>Larmgränser</h2></header>
+    ${fold('Larmgränser', `
       <div class="form">
         ${num('Lågt syre under', 'thresholds.doLow', c.thresholds.doLow, 'mg/L')}
         ${num('Mycket lågt syre under', 'thresholds.doCritical', c.thresholds.doCritical, 'mg/L')}
@@ -914,8 +980,11 @@ export function settings(s, demo, api = { status: 'off', url: '' }) {
         ${num('Lågt batteri under', 'thresholds.battLow', c.thresholds.battLow, '%')}
         ${num('Bojen räknas som tyst efter', 'thresholds.silentMin', c.thresholds.silentMin, 'min')}
       </div>
-      <p class="hint">Gränserna ställs in per gård. Ändringar sparas direkt.</p>
-    </section>
+      <p class="hint">Gränserna ställs in per gård. Ändringar sparas direkt.</p>`)}
+
+    <h2 class="stack__title">Övrigt</h2>
+    ${fold('Demoläge', demoBody, '<span class="tag">Simulerad data</span>')}
+    ${fold('Server, för utvecklare', serverBody, apiPill(api))}
   </div>`;
 }
 
@@ -1001,10 +1070,13 @@ function hourStrip(points, now) {
   <p class="hint">Översta raden är klockslaget, sedan temperatur, regn i mm och vind i m/s.</p>`;
 }
 
-export function weather(s, ui, wx, now, days) {
+export function weather(s, ui, wx, now, days, place = null) {
   const source = seg('wxSource', ui.wxSource, [['smhi', 'Prognos från SMHI'], ['demo', 'Demons väder']]);
+  const loc = s.farm.location;
+  const coords = loc ? `${fmt2(loc.lat)}° N ${fmt2(loc.lon)}° Ö` : '';
+  const where = place ? `nära ${esc(place.name)}${place.municipality ? `, ${esc(place.municipality)}` : ''}` : coords;
   const head = `<div class="pagehead"><h1>Väder</h1></div>
-    <p class="wxplace">${icon('map')}<span>${esc(s.farm.name)}${s.farm.location ? `, ${fmt2(s.farm.location.lat)}° N ${fmt2(s.farm.location.lon)}° Ö` : ''}</span></p>
+    <p class="wxplace"${place && coords ? ` title="${coords}"` : ''}>${icon('map')}<span>${esc(s.farm.name)}${where ? ` · ${where}` : ''}</span></p>
     ${source}`;
 
   if (ui.wxSource === 'demo') {
@@ -1013,6 +1085,20 @@ export function weather(s, ui, wx, now, days) {
       <p class="wxnote">${icon('clock')}<span>Simulerat sommarväder för de kommande ${days.length} dygnen, så att demon fungerar även på vintern. Det är det här vädret som råden i demon bygger på.</span></p>
       <section class="card"><header class="card__head"><h2>För bevattningen</h2></header>${noteList(weatherNotes(days, s.today))}</section>
       <section class="card"><header class="card__head"><h2>Sju dygn</h2></header>${dayList(days, s.today, { probability: false })}</section>
+    </div>`;
+  }
+
+  if (wx.status === 'noplace') {
+    return `${head}<div class="stack wxstack">
+      <p class="wxnote is-warn">${icon('map')}<span><b>Gården har ingen plats än.</b> Prognosen hämtas för platsen där gården ligger.</span></p>
+      <a class="btn btn--primary" href="#/ny-gard">${icon('map')}Lägg in din gård</a>
+    </div>`;
+  }
+
+  if (wx.status === 'outside') {
+    return `${head}<div class="stack wxstack">
+      <p class="wxnote is-warn">${icon('nosignal')}<span><b>${esc(wx.error)}</b> Visa demons väder så länge, eller flytta gårdens plats i guiden.</span></p>
+      <a class="btn btn--ghost" href="#/ny-gard">${icon('map')}Ändra gårdens plats</a>
     </div>`;
   }
 

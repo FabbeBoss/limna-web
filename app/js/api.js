@@ -8,12 +8,14 @@
 // https://api.limna.se on limna.se. Settings can change it; the choice is kept in
 // this browser.
 //
-// Anyone may read the buoy. The farm and its log need a key, typed in under
-// Settings. Without one the log stays in this browser, so visitors to the demo
-// never see or change each other's.
+// An account (e-mail and password, made by us) opens one farm and the buoys
+// linked to it: log in under Settings. Without a login the app is the demo, with
+// simulated readings and everything kept in this browser. The old shared key
+// still works for us and is sent the same way when there is no login.
 
 const URL_KEY = 'limna.api.url';
 const KEY_KEY = 'limna.api.key';
+const SESSION_KEY = 'limna.api.session';   // { token, email, farmId, buoys }
 const TIMEOUT_MS = 5000;
 const BUOY_EVERY_MS = 60000;   // the buoy sends about once a minute
 const RETRY_MS = 30000;        // without an answer, try again at most this often
@@ -26,6 +28,8 @@ const isPublic = ['limna.se', 'www.limna.se'].includes(location.hostname);
 
 let base = readUrl();
 let key = readKey();
+let session = readSession();
+let buoyLocked = false;                  // the server wants a login to show the buoy
 let status = base ? 'unknown' : 'off';   // off | unknown | online | offline
 let lastError = '';
 let buoy = null;                         // { buoyId, reading, history, fetchedAt }
@@ -54,6 +58,91 @@ function readKey() {
   }
 }
 
+function readSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    return s && typeof s.token === 'string' && typeof s.farmId === 'string' ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(s) {
+  session = s;
+  try {
+    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
+/** What goes in Authorization: the login first, else the old shared key. */
+const bearer = () => (session ? session.token : key);
+
+/** The account this browser is logged in to, or null. */
+export function account() {
+  return session ? { email: session.email, farmId: session.farmId, buoys: session.buoys || [] } : null;
+}
+
+/**
+ * Log in. Resolves to the account, or throws with a message to show.
+ * The server's answer decides; this browser only keeps the token.
+ */
+export async function login(email, password) {
+  const r = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }), auth: false });
+  writeSession({ token: r.token, email: r.email, farmId: r.farmId, buoys: r.buoys || [] });
+  buoyLocked = false;
+  lastError = '';
+  return account();
+}
+
+/**
+ * Make an account. The server mails a link to the address; the account can log in
+ * once the link is opened (verifyEmail). The server gives it a farm of its own.
+ */
+export function register(email, password) {
+  return call('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }), auth: false });
+}
+
+/** The link in the e-mail was opened: confirm the account and log in to it. */
+export async function verifyEmail(token) {
+  const r = await call('/api/auth/verify', { method: 'POST', body: JSON.stringify({ token }), auth: false });
+  writeSession({ token: r.token, email: r.email, farmId: r.farmId, buoys: r.buoys || [] });
+  buoyLocked = false;
+  lastError = '';
+  return account();
+}
+
+/** Mail a new link to an account that is not confirmed yet. */
+export function resendVerify(email) {
+  return call('/api/auth/resend', { method: 'POST', body: JSON.stringify({ email }), auth: false });
+}
+
+/** Log out here and end the session on the server (best effort). */
+export async function logout() {
+  const token = session?.token;
+  writeSession(null);
+  buoy = null;
+  if (token && base) {
+    try {
+      await fetch(`${base}/api/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    } catch {
+      // Gone from this browser either way; the server lets it expire.
+    }
+  }
+}
+
+/** The farm saved on the server for the logged-in account: { config } or { notFound }. */
+export function fetchFarm(farmId) {
+  return call(`/api/farms/${encodeURIComponent(farmId)}`);
+}
+
+/** Save the whole farm on the server. */
+export function saveFarm(config) {
+  return call(`/api/farms/${encodeURIComponent(config.farm.id)}`, { method: 'PUT', body: JSON.stringify(config) });
+}
+
 /** Change the key to the farm ('' = look only). */
 export function setApiKey(value) {
   key = value.trim();
@@ -66,7 +155,7 @@ export function setApiKey(value) {
 }
 
 export function apiState() {
-  return { url: base, status, error: lastError, buoy, hasKey: Boolean(key) };
+  return { url: base, status, error: lastError, buoy, hasKey: Boolean(bearer()), account: account(), buoyLocked };
 }
 
 /** Change the address ('' turns the API off). */
@@ -87,14 +176,16 @@ export function setApiUrl(url, onChange) {
 
 async function call(path, options = {}) {
   if (!base) throw new Error('no api');
+  const { auth = true, ...init } = options;
+  const token = auth ? bearer() : '';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(`${base}${path}`, {
-      ...options,
+      ...init,
       headers: {
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(path.startsWith('/api/farms/') ? { Authorization: `Bearer ${key}` } : {}),
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       signal: controller.signal,
     });
@@ -103,10 +194,19 @@ async function call(path, options = {}) {
     if (path.startsWith('/api/farms/')) lastError = '';   // a buoy reading must not hide a wrong key
     if (res.status === 404) return { notFound: true };
     if (!res.ok) {
-      // The server is there but refused this one (bad data): not an outage.
-      const err = new Error(res.status === 401 ? 'Nyckeln är fel.' : `Servern tog inte emot det (${res.status}).`);
+      // The server is there but refused this one: not an outage.
+      let detail = '';
+      try {
+        detail = (await res.json()).detail;
+      } catch {
+        // No message from the server.
+      }
+      if (res.status === 401 && auth && session) writeSession(null);   // the login has run out
+      const err = new Error(typeof detail === 'string' && detail ? detail
+        : res.status === 401 ? 'Du är inte inloggad.' : `Servern tog inte emot det (${res.status}).`);
       err.refused = true;
-      lastError = err.message;
+      err.status = res.status;
+      if (!path.startsWith('/api/buoys/') && !path.startsWith('/api/auth/')) lastError = err.message;
       throw err;
     }
     return res.status === 204 ? null : await res.json();
@@ -149,8 +249,15 @@ export function startBuoy(buoyId, onChange, { now = false } = {}) {
         history: h.notFound ? [] : h.readings,
         fetchedAt: Date.now(),
       };
-    } catch {
-      // Keep the last reading we had; status says it is old.
+      buoyLocked = false;
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        // Not this visitor's buoy: show the demo instead, and ask again after a login.
+        buoy = null;
+        buoyLocked = true;
+        clearInterval(buoyTimer);
+      }
+      // Otherwise keep the last reading we had; status says it is old.
     }
     // Compare with what the app was last told, not with the status before this tick:
     // a failed save in between may already have marked the server as away.
@@ -171,7 +278,7 @@ export function startBuoy(buoyId, onChange, { now = false } = {}) {
  * Returns the merged log, or null when the server could not be reached.
  */
 export async function syncLog(config, log) {
-  if (!base || !key) return null;
+  if (!base || !bearer()) return null;
   const farmId = encodeURIComponent(config.farm.id);
   try {
     // The farm as set up in this browser goes first, so the server knows every field
@@ -198,7 +305,7 @@ export async function syncLog(config, log) {
  * known before an irrigation on it arrives. Fire and forget: the app never waits.
  */
 export function pushChanges(config, oldLog, newLog, configChanged) {
-  if (!base || !key) return;
+  if (!base || !bearer()) return;
   const farmId = encodeURIComponent(config.farm.id);
   const before = new Set(oldLog.map((e) => e.id));
   const after = new Set(newLog.map((e) => e.id));
