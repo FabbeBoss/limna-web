@@ -810,7 +810,7 @@ span.ob-mapbtn, .ob-mapbtn:disabled { color: var(--ink-2); font-weight: 500; poi
 .wxstack { margin-top: 16px; }
 .wxnote { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px; color: var(--ink-2); font-size: var(--fs-s); }
 .wxnote > .icon { width: 20px; height: 20px; color: var(--muted); }
-.wxnote > span { flex: 1; min-width: 12em; }
+.wxnote > span { flex: 1; min-width: min(12em, 100%); }
 .wxnote.is-warn { padding: 12px 16px; border-radius: var(--radius); background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn); }
 .wxnote.is-warn > .icon { color: var(--warn); }
 .wxnote .linkbtn { min-height: 32px; color: var(--warn); }
@@ -1001,6 +1001,41 @@ span.ob-mapbtn, .ob-mapbtn:disabled { color: var(--ink-2); font-weight: 500; poi
   .statusline { padding: 12px 28px; }
   .grid--overview { grid-template-columns: repeat(3, 1fr); }
   .tiles { grid-template-columns: repeat(6, 1fr); }
+}
+
+/* --- Large text: the phone set to about 150 % or more ----------------------
+   The app follows the phone's text size, so on a 390 px phone with large text
+   the screen is under 20 em wide. Nothing may then push the page sideways:
+   rows wrap, long words break, and the biggest headings stop growing at a
+   share of the screen width instead of doubling. (Also the smallest phones
+   at normal text, under 320 px.) */
+@media (max-width: 19.9em) {
+  h1, h2, .big, .today__doses b { overflow-wrap: break-word; hyphens: auto; }
+  .today h1 { font-size: min(var(--fs-xl), 12vw); }
+  .hero h1, .card__head h1, .pagehead h1 { font-size: min(var(--fs-l), 10vw); }
+  .big, .wxnow__main .big { font-size: min(var(--fs-display), 14vw); }
+  .top { flex-wrap: wrap; row-gap: 4px; }
+  .acctbtn { margin-left: auto; }
+  .pagehead, .fold > .fold__head, .ranking li, .alarm { flex-wrap: wrap; }
+  .pill, .tag, .acctbtn, .seg__btn { white-space: normal; }
+  .seg { flex-wrap: wrap; overflow-x: visible; }
+  .tiles, .doseline { grid-template-columns: minmax(0, 1fr); }
+  .tile__value { font-size: min(var(--fs-xl), 11vw); }
+  .doseline b { white-space: normal; }
+  .mbar__legend, .facts > div, .hero__list li { flex-wrap: wrap; }
+  .facts dd { text-align: left; }
+  /* Overview rows: label and arrow on the first line, the answer under it */
+  .glance__row { flex-wrap: wrap; row-gap: 2px; }
+  .glance__row b { flex: 1; width: auto; }
+  .glance__row span { order: 3; flex: 1 1 100%; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  /* Tonight's list: drop the drawn timeline, time on its own line above the field */
+  .today__doses li::before, .today__doses a::after, .today__end::after { display: none; }
+  .today__doses li + li { border-top: 1px solid var(--line); }
+  .today__doses a, .today__end { flex-wrap: wrap; column-gap: 12px; row-gap: 0; padding: 8px 0; }
+  .today__doses time { width: 100%; }
+  .today__doses b, .today__end > span { margin-left: 0; }
+  .ob-nav { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
